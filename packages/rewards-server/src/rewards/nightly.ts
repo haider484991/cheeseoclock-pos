@@ -62,7 +62,7 @@ const DEFAULT_RECONCILE_LIMIT = 500;
  * A batch cursor: "<the customer's last nightly day, or 1970-01-01>|<customer id>". Customers go stalest first, so a pass
  * that runs out of time one night starts the next night with those it did not reach (never the same lucky few).
  */
-const CURSOR = /^(d{4}-d{2}-d{2})|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const CURSOR = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 function report(log: NightlyOptions['log'], event: ServerLogEvent): void {
   try {

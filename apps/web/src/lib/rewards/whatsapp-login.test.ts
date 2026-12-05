@@ -213,7 +213,7 @@ describe('the webhook with the sign-in first', () => {
 
   it('an old code (a retry) is not checked and reaches the shop as before', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const at = new Date(Date.now() - 11 * 60_000);
+    const at = new Date(Date.now() - 16 * 60_000);
     expect(await post(text({ waId: '923004440003', id: 'wamid.code3', body: 'CHEESE 1234', at }))).toBe(200);
     expect(rewards.calls).toEqual([]);
     expect(await kept('923004440003')).toBe(1);

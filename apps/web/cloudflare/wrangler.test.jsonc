@@ -21,6 +21,7 @@
   "placement": { "mode": "targeted", "region": "aws:ap-southeast-1" },
   "limits": { "cpu_ms": 30000 },
   // The rewards app's nightly job (cloudflare/worker.mjs scheduled): 21:00 UTC = 02:00 in Karachi, after the 1 AM close.
+  // The rewards nightly job (02:00 Karachi). To stop it deploy with "crons": []; removing the key leaves it running.
   "triggers": { "crons": ["0 21 * * *"] },
   "workers_dev": true,
   "preview_urls": false,

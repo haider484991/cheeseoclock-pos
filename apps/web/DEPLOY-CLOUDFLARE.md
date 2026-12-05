@@ -100,8 +100,10 @@ the private bucket under `rewards-export/<UTC date>/`, keeping 30 days. Expiry r
 - Code: deploy the previous build (the routes are new; the till-status hook and the cron do nothing without the
   tables). A "CHEESE 1234"-shaped WhatsApp text to the shop's number is swallowed (not in the inbox, no
   auto-reply) only when it is sign-in traffic: its number started a WhatsApp sign-in in the app in the last 30
-  minutes. Any other such text, and every text before the secret and the migration exist, goes on as before. Removing `triggers` from the wrangler file
-  stops the cron.
+  minutes. Any other such text, and every text before the secret and the migration exist, goes on as before. To stop the cron, deploy with
+  `"triggers": { "crons": [] }` in the wrangler file: removing the `triggers` key leaves the schedule running (wrangler
+  only changes the schedule when `crons` is given). A rollback to a build from before the rewards app needs the same
+  `"crons": []` in that build's wrangler file, or the cron goes on calling a Worker with no `scheduled` handler.
 - Before launch: `packages/rewards-server/migrations/0001_rewards.down.sql`, the same way as the migration (export the
   data first: it drops every `rw_` table).
 - After launch: never the down file. Switch rewards off in the dashboard's settings (`rewardsEnabled` false); customers'

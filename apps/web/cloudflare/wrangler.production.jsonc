@@ -34,6 +34,7 @@
   // this was set (27 Oct 2026). The free plan's 10 ms cut about 1 request in 5.
   "limits": { "cpu_ms": 30000 },
   // The rewards app's nightly job (cloudflare/worker.mjs scheduled): 21:00 UTC = 02:00 in Karachi, after the 1 AM close.
+  // The rewards nightly job (02:00 Karachi). To stop it deploy with "crons": []; removing the key leaves it running.
   "triggers": { "crons": ["0 21 * * *"] },
   // The live addresses since 27 Oct 2026 11:20 UTC: routes on the zone's two records, which stay as they were (the A and
   // the CNAME to Vercel), now proxied. Not custom domains: Cloudflare will not put one over an existing record, and

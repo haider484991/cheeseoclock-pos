@@ -120,6 +120,9 @@ CREATE TABLE IF NOT EXISTS rw_login_challenges (
 CREATE INDEX IF NOT EXISTS rw_login_challenges_open_idx ON rw_login_challenges(channel, status, code_hash, expires_at);
 CREATE INDEX IF NOT EXISTS rw_login_challenges_session_idx ON rw_login_challenges(session_id);
 CREATE INDEX IF NOT EXISTS rw_login_challenges_created_idx ON rw_login_challenges(channel, created_at);
+-- A WhatsApp code is unique among ONE phone's open challenges (a message is matched by its sender's phone).
+CREATE UNIQUE INDEX IF NOT EXISTS rw_login_challenges_open_code_uq ON rw_login_challenges(phone, code_hash)
+  WHERE channel = 'whatsapp' AND status = 'pending';
 
 -- An app order: a row in the shop's web_orders (the till imports it like any website order) plus this row with the
 -- customer, the Cheese Cash used and the rewards snapshot (server only: it carries Profit Guard figures).

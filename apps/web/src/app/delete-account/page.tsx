@@ -63,6 +63,7 @@ export default async function DeleteAccountPage() {
           </li>
           <li>Your Cheese Cash history, with no number or name on it.</li>
           <li>A scrambled (hashed) copy of your number, so a welcome gift is only ever given once.</li>
+          <li>Copies in our nightly backups, which are deleted within 30 days.</li>
         </ul>
 
         <p>

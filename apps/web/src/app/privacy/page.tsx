@@ -169,7 +169,7 @@ export default async function PrivacyPage() {
           saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep your order
           records, with the name, number and address on them, for the shop’s sales and tax records; your Cheese Cash
           history, with no number or name on it; and a scrambled copy of your number, so a welcome gift is only ever given
-          once. No app? Call us on{' '}
+          once. Copies in our nightly backups are deleted within 30 days. No app? Call us on{' '}
           <a href={CALL_ONLY_LINE.tel} className="text-cheese underline underline-offset-4">{CALL_ONLY_LINE.display}</a> or
           email{' '}
           <a href={`mailto:${BUSINESS.email}`} className="text-cheese underline underline-offset-4">{BUSINESS.email}</a>. The

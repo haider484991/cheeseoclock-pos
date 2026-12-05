@@ -17,10 +17,15 @@ if (!urlFile || !sqlFile) {
   process.exit(2);
 }
 
-const address = readFileSync(urlFile, 'utf8').trim();
+// As lib/db.ts and move-website-database.mjs: no libpq words in the address (postgres.js would send them as startup
+// parameters and the login is refused), and TLS always, except to this PC.
+const address = new URL(readFileSync(urlFile, 'utf8').trim());
+address.search = '';
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(address.hostname);
 const text = readFileSync(sqlFile, 'utf8');
 // Supabase's pooler hangs on pipelined statements (lib/db.ts): one at a time, no prepared statements.
-const sql = postgres(address, {
+const sql = postgres(address.toString(), {
+  ssl: local ? false : 'require',
   max: 1,
   prepare: false,
   max_pipeline: 0,
@@ -31,7 +36,7 @@ const sql = postgres(address, {
 let failed = false;
 try {
   const [who] = await sql`SELECT current_user AS role, current_database() AS db`;
-  console.log(`connected as ${who?.role} to ${who?.db}`);
+  console.log(`connected as ${who?.role} to ${who?.db}${local ? ' (this PC)' : ' over TLS'}`);
   await sql.unsafe(text).simple();
   console.log(`ran ${sqlFile}`);
 } catch (e) {

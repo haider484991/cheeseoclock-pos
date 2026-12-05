@@ -22,7 +22,7 @@ import { fail } from '../errors';
 import { requireSchema } from '../schema';
 
 import { phoneHash, upsertVerifiedCustomer } from '../repo/customers';
-import { countRecent, limitKey, recordEvent, takeOrRefuse } from '../repo/rate-limit';
+import { countRecent, limitKey, networkLimitKey, recordEvent, takeOrRefuse } from '../repo/rate-limit';
 import { challengeToken, createSession, deviceHash, networkHash, requireSession, revokeSession } from '../repo/sessions';
 import { cleanName, isUuid, parseInput } from './util';
 
@@ -102,25 +102,23 @@ export async function authStart(ctx: HandlerContext, input: EndpointInput): Prom
     await takeOrRefuse(db, config.hashSecret, now, [
       { bucket: 'start:phone', key: body.phone, limit: LIMITS.startPerPhone },
       { bucket: 'start:device', key: body.deviceId ?? null, limit: LIMITS.startPerDevice },
-      { bucket: 'start:network', key: ctx.auth.ip, limit: LIMITS.startPerNetwork },
+      { bucket: 'start:network', key: networkLimitKey(ctx.auth.ip), limit: LIMITS.startPerNetwork },
     ]);
     const expiresAt = addMinutes(now, SIGN_IN.codeValidMinutes);
-    // A code is unique among open challenges, so an incoming message matches one sign-in only.
+    // A code is unique among this phone's open challenges (index rw_login_challenges_open_code_uq), so a message from
+    // the phone matches one sign-in only. Other phones' codes never matter: a message is matched by its sender's phone,
+    // so nobody can use up the 10,000 codes to stop other people signing in.
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const digits = randomDigits(4);
       const codeHash = await keyedHash(config.hashSecret, 'wa-code', digits);
-      const open = await db.query(
-        `SELECT 1 FROM rw_login_challenges
-          WHERE channel = 'whatsapp' AND status = 'pending' AND code_hash = $1 AND expires_at > $2 LIMIT 1`,
-        [codeHash, now],
-      );
-      if (open.length > 0) continue;
       const nonce = randomToken();
       const rows = await db.query<{ id: unknown }>(
         `INSERT INTO rw_login_challenges (channel, code_hash, phone, nonce, device_hash, ip_hash, created_at, expires_at)
-         VALUES ('whatsapp', $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+         VALUES ('whatsapp', $1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (phone, code_hash) WHERE channel = 'whatsapp' AND status = 'pending' DO NOTHING RETURNING id`,
         [codeHash, body.phone, nonce, device, network, now, expiresAt],
       );
+      if (rows.length === 0) continue;
       const challengeId = text(rows[0]?.id);
       if (isReviewPhone(config, body.phone)) {
         await signIn(db, config, { challengeId, nonce, phone: body.phone, name: null, deviceHash: device, ipHash: network, now });
@@ -208,7 +206,8 @@ export async function handleInboundAppLogin(
   const digits = WHATSAPP_CODE.exec(messageText)?.[1];
   if (digits === undefined) return { status: 'not_a_code' };
   const phone = normalizePkMobile(fromPhone);
-  if (phone === null) return { status: 'no_match' };
+  // Only Pakistani mobiles can sign in to the app, so any other sender started no sign-in: the shop gets the message.
+  if (phone === null) return { status: 'no_challenge' };
   const { config } = deps;
   await requireSchema(deps.db);
   return deps.db.tx(async (db) => {
@@ -276,7 +275,7 @@ export async function authSmsSend(ctx: HandlerContext, input: EndpointInput): Pr
     await takeOrRefuse(db, config.hashSecret, now, [
       { bucket: 'sms:phone', key: body.phone, limit: LIMITS.smsPerPhone },
       { bucket: 'sms:device', key: body.deviceId ?? null, limit: LIMITS.smsPerDevice },
-      { bucket: 'sms:network', key: ctx.auth.ip, limit: LIMITS.smsPerNetwork },
+      { bucket: 'sms:network', key: networkLimitKey(ctx.auth.ip), limit: LIMITS.smsPerNetwork },
     ]);
     await recordEvent(db, SMS_SHOP_BUCKET, shop, now);
     await db.query(

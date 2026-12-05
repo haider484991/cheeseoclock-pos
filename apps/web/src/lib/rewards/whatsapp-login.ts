@@ -20,8 +20,12 @@ import { rewardsConfig, rewardsDb } from './context';
  * never the phone or the code.
  */
 
-/** Meta retries a webhook for days; a code older than this is not a live sign-in (the app's code is long gone). */
-export const APP_LOGIN_MAX_AGE_MS = 10 * 60_000;
+/**
+ * Meta retries a webhook for days; a code older than this is not a live sign-in (the app's code is long gone). It
+ * matches the webhook's own answer window (ANSWER_WITHIN_MS, 15 minutes): a late repeat of a code that signed in is
+ * swallowed as a repeat, never answered by the bot or the auto-reply.
+ */
+export const APP_LOGIN_MAX_AGE_MS = 15 * 60_000;
 
 /** The slice of an inbound WhatsApp message this needs (lib/whatsapp-webhook WaCall inbound). */
 export interface AppLoginMessage {
