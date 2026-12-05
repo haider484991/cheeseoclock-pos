@@ -147,16 +147,23 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
         settingsByBranch.set(branchId, settings);
       }
       const branchSettings = settings;
-      await db.tx(async (tx) => {
+      // This customer's part of the report, added to it only once the transaction is kept: a COMMIT that fails (the
+      // connection lost, or Postgres answering ROLLBACK) leaves the customer in `failed`, never counted as done.
+      const kept = await db.tx(async (tx) => {
         const customer = await lockCustomerRow(tx, customerId);
-        if (customer === null || customer.deletedAt !== null || customer.phone === null) return;
-        out.customers += 1;
+        if (customer === null || customer.deletedAt !== null || customer.phone === null) return null;
+        const part = {
+          levelChanges: [] as NightlyReport['levelChanges'],
+          lapses: 0,
+          lapsedCents: 0,
+          reminders: [] as NightlyReport['reminders'],
+        };
         const wallet = await loadWallet(tx, customer.id, now, branchSettings);
 
         if (branchSettings.levelsEnabled && customer.levelCheckedOn !== today) {
           const level = nightlyLevel(customer.level, wallet.activity.ordersInWindow, branchSettings);
           await tx.query('UPDATE rw_customers SET level = $2, level_checked_on = $3 WHERE id = $1', [customer.id, level, today]);
-          if (level !== customer.level) out.levelChanges.push({ customerId: customer.id, from: customer.level, to: level });
+          if (level !== customer.level) part.levelChanges.push({ customerId: customer.id, from: customer.level, to: level });
         }
 
         const lapses = lapsesDue(wallet.entries, now, wallet.activity.expiresAt);
@@ -167,17 +174,25 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
         );
         for (const entry of lapses) {
           if (written.has(`lapse:${entry.lotId ?? ''}:${today}`)) {
-            out.lapses += 1;
-            out.lapsedCents -= entry.amountCents;
+            part.lapses += 1;
+            part.lapsedCents -= entry.amountCents;
           }
         }
 
         const phone = customer.phone;
         for (const reminder of remindersDue({ entries: wallet.entries, since, now, activityExpiry: wallet.activity.expiresAt, settings: branchSettings })) {
-          out.reminders.push({ ...reminder, customerId: customer.id, phone });
+          part.reminders.push({ ...reminder, customerId: customer.id, phone });
         }
         await tx.query('UPDATE rw_customers SET nightly_on = $2 WHERE id = $1', [customer.id, today]);
+        return part;
       });
+      if (kept !== null) {
+        out.customers += 1;
+        out.levelChanges.push(...kept.levelChanges);
+        out.lapses += kept.lapses;
+        out.lapsedCents += kept.lapsedCents;
+        out.reminders.push(...kept.reminders);
+      }
     } catch (e) {
       out.failed.push(customerId);
       report(options.log, { kind: 'job_error', job: 'nightly', ref: customerId, error: safeError(e) });

@@ -25,21 +25,27 @@ vi.mock('@/lib/db', () => {
       run(db.pg, strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values),
     // postgres.js as lib/rewards/context.ts uses it: the pool's unsafe(text, params), and a transaction's own
     // one-connection client for BEGIN … COMMIT (PGlite is one session, so that connection is that session; COMMIT
-    // answers its tag). A statement runs once execute() hands it over, as in postgres.js.
+    // answers its tag). Shaped as postgres.js 3.4.9's Query: execute() routes it through query.handler a microtask
+    // later, and query.reject fails it (context.ts guards that routing).
     pgClient: () => ({ unsafe: (text: string, params: unknown[] = []) => run(db.pg, text, params) }),
     pgTransactionClient: () => ({
       unsafe: (text: string, params: unknown[] = []) => {
-        let started: Rows | null = null;
         const go = (): Rows =>
-          (started ??= /^(BEGIN|COMMIT|ROLLBACK)$/.test(text)
-            ? db.pg.exec(text).then(() => Object.assign([], { command: text }))
-            : run(db.pg, text, params));
+          /^(BEGIN|COMMIT|ROLLBACK)$/.test(text) ? db.pg.exec(text).then(() => Object.assign([], { command: text })) : run(db.pg, text, params);
+        let settle!: { ok: (rows: unknown[]) => void; bad: (e: unknown) => void };
+        const answered = new Promise<unknown[]>((ok, bad) => (settle = { ok, bad }));
+        let executed = false;
         const query = {
+          handler: () => void go().then(settle.ok, settle.bad),
+          reject: (e: unknown) => settle.bad(e),
           execute: () => {
-            void go().catch(() => undefined);
+            if (!executed) {
+              executed = true;
+              void Promise.resolve().then(() => query.handler());
+            }
             return query;
           },
-          then: (ok?: (rows: unknown[]) => unknown, bad?: (e: unknown) => unknown) => go().then(ok, bad),
+          then: (ok?: (rows: unknown[]) => unknown, bad?: (e: unknown) => unknown) => (query.execute(), answered.then(ok, bad)),
         };
         return query;
       },

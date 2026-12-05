@@ -121,17 +121,22 @@ function asPostgresJsLike(client: Unsafe, openTx: OpenTx | null): PostgresJsLike
  * ends that client. ROLLBACK when `fn` throws; COMMIT that Postgres answers with ROLLBACK (an error caught inside `fn`)
  * throws, never passes for kept.
  *
- * Its statements go to postgres.js one at a time, each handed over (execute()) in the same step as the check that the
- * connection is still open. Nothing ever waits in postgres.js's own queue: when a connection closes, postgres.js opens
- * a new one for whatever waits there, which would run it outside the transaction, kept on its own. Once the connection
- * has closed (Postgres has then rolled the transaction back), every statement, the ROLLBACK and the COMMIT included,
- * fails at once with CONNECTION_CLOSED instead of being sent.
+ * A statement must never run outside its transaction. When a connection closes, postgres.js opens a new one for the
+ * next statement it routes, which would run there on its own (autocommit) and be kept; a COMMIT would even answer
+ * COMMIT there, for a transaction Postgres had rolled back. So once the connection has closed or failed (Postgres then
+ * rolls the transaction back), every statement, ROLLBACK and COMMIT included, fails with CONNECTION_CLOSED unsent:
+ * - the check runs inside postgres.js's own routing of the statement (guardRouting): postgres.js routes it a
+ *   microtask after execute(), and a close can arrive in between (found in review, 6 Dec 2026);
+ * - statements go one at a time, the next only after the one before answered, so none ever waits in postgres.js's
+ *   queue, from which a closing connection starts a new one on its own;
+ * - an error postgres.js raised itself (no `severity`: the connection broke) counts as closed, even without the close.
  */
 async function inTransaction<T>(
   openTx: OpenTx,
   fn: (send: (text: string, params?: unknown[]) => Promise<TxRows>) => Promise<T>,
 ): Promise<T> {
   let closed = false;
+  const isClosed = () => closed;
   const client = openTx(() => {
     closed = true;
   });
@@ -140,10 +145,13 @@ async function inTransaction<T>(
     const turn = previous.then((): PromiseLike<TxRows> => {
       if (closed) throw connectionClosed();
       const query = client.unsafe(text, params as postgres.ParameterOrJSON<never>[]);
+      guardRouting(query, isClosed);
       query.execute();
       return query as unknown as PromiseLike<TxRows>;
     });
-    previous = turn.catch(() => undefined);
+    previous = turn.catch((e: unknown) => {
+      if (!answeredByPostgres(e)) closed = true;
+    });
     return turn;
   };
   try {
@@ -167,6 +175,32 @@ async function inTransaction<T>(
 /** As postgres.js's own error for a connection that closed: no `severity`, since Postgres did not send it. */
 function connectionClosed(): Error {
   return Object.assign(new Error('rewards: the database connection closed during the transaction'), { code: 'CONNECTION_CLOSED' });
+}
+
+/** postgres.js 3.4.9's Query: `handler` routes it to a connection, `reject` fails it (src/query.js, cf/src/query.js). */
+type Routable = { handler?: ((query: Routable) => unknown) & { debug?: unknown }; reject?: (e: unknown) => void };
+
+/**
+ * Makes postgres.js's routing of `query` refuse it once the transaction's connection has closed. postgres.js calls
+ * `query.handler(query)` a microtask after execute() (Query.handle: `await 1`); the check has to run there, in the
+ * same step as the routing. Without that hook (another postgres.js) no transaction runs at all, rather than unguarded.
+ */
+function guardRouting(query: unknown, isClosed: () => boolean): void {
+  const q = query as Routable;
+  const route = q.handler;
+  if (typeof route !== 'function' || typeof q.reject !== 'function') {
+    throw new Error('rewards: postgres.js no longer routes a query through query.handler; refusing to run the transaction unguarded');
+  }
+  const guarded = Object.assign((x: Routable) => (isClosed() ? x.reject?.(connectionClosed()) : route(x)), { debug: route.debug });
+  q.handler = guarded;
+}
+
+/**
+ * An error Postgres sent (postgres.js PostgresError carries the server's severity), as against the connection breaking
+ * (postgres.js's own CONNECTION_* errors carry none). Not by class name: the Worker's bundle may rename classes.
+ */
+function answeredByPostgres(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && typeof (e as { severity?: unknown }).severity === 'string';
 }
 
 /**

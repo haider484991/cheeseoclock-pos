@@ -20,6 +20,8 @@ const client = vi.hoisted(() => ({
   /** The connection closes while this statement runs (it fails with CONNECTION_CLOSED), or right after it answered. */
   dropDuring: null as string | null,
   dropAfter: null as string | null,
+  /** A client whose queries postgres.js would not route through query.handler (another postgres.js). */
+  unroutable: false,
   throwOnGet: null as Error | null,
 }));
 vi.mock('@/lib/db', () => {
@@ -34,7 +36,8 @@ vi.mock('@/lib/db', () => {
     begin: () => Promise.reject(new Error('postgres.js begin: never use it')),
     reserve: () => Promise.reject(new Error('postgres.js reserve: never use it')),
   };
-  // A transaction's own one-connection client, as postgres.js gives it: a statement runs once execute() hands it over.
+  // A transaction's own one-connection client, shaped as postgres.js 3.4.9's: execute() routes the statement through
+  // query.handler a microtask later (Query.handle's `await 1`), and query.reject fails it.
   const txClient = (onclose: () => void) => {
     client.opened += 1;
     let running = 0;
@@ -60,13 +63,22 @@ vi.mock('@/lib/db', () => {
           })();
           return started;
         };
+        let settle!: { ok: (v: unknown) => void; bad: (e: unknown) => void };
+        const answered = new Promise<unknown>((ok, bad) => (settle = { ok, bad }));
+        let executed = false;
         const query = {
+          handler: () => void run().then(settle.ok, settle.bad),
+          reject: (e: unknown) => settle.bad(e),
           execute() {
-            void run().catch(() => undefined);
+            if (!executed) {
+              executed = true;
+              void Promise.resolve().then(() => query.handler());
+            }
             return query;
           },
-          then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => run().then(ok, bad),
+          then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => (query.execute(), answered.then(ok, bad)),
         };
+        if (client.unroutable) return { execute: () => undefined, then: answered.then.bind(answered) };
         return query;
       },
       end: async () => {
@@ -100,6 +112,7 @@ beforeEach(() => {
   client.commitAnswer = 'COMMIT';
   client.dropDuring = null;
   client.dropAfter = null;
+  client.unroutable = false;
   client.throwOnGet = null;
 });
 afterEach(() => {
@@ -232,6 +245,13 @@ describe('rewardsDb', () => {
   it('fails when Postgres turned the COMMIT into a ROLLBACK (an error caught inside the work), never claims it kept', async () => {
     client.commitAnswer = 'ROLLBACK';
     await expect(rewardsDb().tx(async (tx) => tx.query('INSERT 1'))).rejects.toThrow(/not committed \(ROLLBACK\)/);
+    expect(client.ended).toBe(1);
+  });
+
+  it('refuses to run a transaction at all when postgres.js no longer routes through query.handler (never unguarded)', async () => {
+    client.unroutable = true;
+    await expect(rewardsDb().tx(async (tx) => tx.query('INSERT 1'))).rejects.toThrow(/refusing to run the transaction unguarded/);
+    expect(client.calls).toEqual([]);
     expect(client.ended).toBe(1);
   });
 
