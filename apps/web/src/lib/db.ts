@@ -75,8 +75,10 @@ const passText = (value: unknown) => (typeof value === 'string' ? value : String
 /**
  * The raw postgres.js client behind sql() for a TCP database: the SAME pool sql() uses (this request's own on Workers,
  * the instance's elsewhere), with its options (prepare false, one statement at a time, at least 2 connections), never a
- * second pool. For code that needs what sql() does not offer: transactions (`begin`) and `unsafe(text, values)` with
- * the rewards app's own value handling (lib/rewards/context.ts). Values go to it as they are, not through asText.
+ * second pool. For code that needs what sql() does not offer: transactions (BEGIN … COMMIT on a `reserve()`d connection;
+ * never postgres.js's `begin`, which never takes its connection under max_pipeline 0: lib/rewards/context.ts
+ * inTransaction) and `unsafe(text, values)` with the rewards app's own value handling (lib/rewards/context.ts). Values
+ * go to it as they are, not through asText.
  *
  * At least 2 connections, because a rewards transaction holds one while the shop's own reads (the menu, the
  * heartbeat) run on the other. Throws under the Neon HTTP driver (a Neon address, the dev stand-in): it has no

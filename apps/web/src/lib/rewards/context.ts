@@ -93,16 +93,71 @@ function asPgText(value: unknown): string | null {
 
 type Unsafe = Pick<postgres.Sql, 'unsafe'> | Pick<postgres.TransactionSql, 'unsafe'>;
 
-/** postgres.js's client as the rewards server's PostgresJsLike, every value sent as text (as sql() sends them). */
-function asPostgresJsLike(client: Unsafe, begin: postgres.Sql['begin'] | null): PostgresJsLike {
+/** A connection held for one transaction (postgres.js `sql.reserve()`). */
+type Reserved = Pick<postgres.ReservedSql, 'unsafe' | 'release'>;
+
+/**
+ * postgres.js's client as the rewards server's PostgresJsLike, every value sent as text (as sql() sends them).
+ *
+ * A transaction is BEGIN … COMMIT on a connection held with `sql.reserve()`, never postgres.js's own `sql.begin`: the
+ * website's pool sends one statement at a time (lib/db.ts, max_pipeline 0, for Supabase's pooler), and postgres.js
+ * 3.4.9's begin then never takes its connection (its onexecute runs only while `sent.length < max_pipeline`): it fails
+ * with UNSAFE_TRANSACTION at 2 connections and crashes at 1. Found on the test Worker, 6 Dec 2026, before launch;
+ * postgres-wire.test.ts runs the app's API through the real postgres.js and a real wire-protocol server.
+ */
+function asPostgresJsLike(client: Unsafe, reserve: (() => Promise<Reserved>) | null): PostgresJsLike {
   return {
     unsafe: (text, params = []) => client.unsafe(text, params.map(asPgText)),
-    begin: <T>(fn: (inner: PostgresJsLike) => Promise<T>) => {
+    begin: <T>(fn: (inner: PostgresJsLike) => Promise<T>): PromiseLike<T> => {
       // The rewards server joins a nested transaction to the outer one and never begins inside one.
-      if (begin === null) return Promise.reject(new Error('rewards: no transaction inside a transaction'));
-      return begin((tx) => fn(asPostgresJsLike(tx, null))) as unknown as PromiseLike<T>;
+      if (reserve === null) return Promise.reject(new Error('rewards: no transaction inside a transaction'));
+      return inTransaction(reserve, (conn) => fn(asPostgresJsLike(conn, null)));
     },
   };
+}
+
+/**
+ * Runs `fn` between BEGIN and COMMIT on a reserved connection; ROLLBACK when it throws. The connection goes back to the
+ * pool only after a COMMIT or ROLLBACK answered: one that broke on the way has already been taken back by postgres.js
+ * (its onclose), and releasing it again would put a closed connection in the open queue.
+ */
+async function inTransaction<T>(reserve: () => Promise<Reserved>, fn: (conn: Reserved) => Promise<T>): Promise<T> {
+  const conn = await reserve();
+  let ended = false;
+  try {
+    await conn.unsafe('BEGIN');
+    let result: T;
+    try {
+      result = await fn(conn);
+    } catch (e) {
+      await conn.unsafe('ROLLBACK').then(
+        () => {
+          ended = true;
+        },
+        () => undefined,
+      );
+      throw e;
+    }
+    const done = await conn.unsafe('COMMIT').catch((e: unknown) => {
+      // Postgres refused the COMMIT itself (the transaction is over, the connection fine); a broken connection is not.
+      ended = answeredByPostgres(e);
+      throw e;
+    });
+    ended = true;
+    // Postgres answers COMMIT in a failed transaction (an error caught inside fn) with ROLLBACK, not an error.
+    if (done.command !== 'COMMIT') throw new Error(`rewards: the transaction was not committed (${done.command})`);
+    return result;
+  } finally {
+    if (ended) conn.release();
+  }
+}
+
+/**
+ * An error Postgres sent (postgres.js PostgresError carries the server's severity), as against the connection breaking
+ * (postgres.js's own CONNECTION_* errors carry none). Not by class name: the Worker's bundle may rename classes.
+ */
+function answeredByPostgres(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && typeof (e as { severity?: unknown }).severity === 'string';
 }
 
 /**
@@ -121,7 +176,8 @@ export function rewardsDb(): Db {
       console.error('rewards database unavailable (503):', e instanceof Error ? e.message : 'no client');
       throw new HandlerError('unavailable', UNAVAILABLE_MESSAGE);
     }
-    db = postgresJsDb(asPostgresJsLike(client, client.begin.bind(client) as postgres.Sql['begin']));
+    const pool = client;
+    db = postgresJsDb(asPostgresJsLike(pool, () => pool.reserve()));
     return db;
   };
   return {

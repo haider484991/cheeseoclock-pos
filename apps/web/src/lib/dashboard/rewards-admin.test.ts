@@ -23,11 +23,20 @@ vi.mock('@/lib/db', () => {
     // The Neon client is a tagged template returning rows; PGlite takes $n params.
     sql: () => (strings: TemplateStringsArray, ...values: unknown[]) =>
       run(db.pg, strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values),
-    // postgres.js as lib/rewards/context.ts uses it: unsafe(text, params) and begin(fn).
+    // postgres.js as lib/rewards/context.ts uses it: unsafe(text, params), and reserve() for a transaction's
+    // BEGIN … COMMIT (PGlite is one session, so the reserved connection is that session; COMMIT answers its tag).
     pgClient: () => ({
       unsafe: (text: string, params: unknown[] = []) => run(db.pg, text, params),
-      begin: (fn: (tx: { unsafe: (t: string, p?: unknown[]) => Rows }) => Promise<unknown>) =>
-        db.pg.transaction((tx) => fn({ unsafe: (text: string, params: unknown[] = []) => run(tx, text, params) })),
+      reserve: async () => ({
+        unsafe: async (text: string, params: unknown[] = []): Promise<unknown[]> => {
+          if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text)) {
+            await db.pg.exec(text);
+            return Object.assign([], { command: text });
+          }
+          return run(db.pg, text, params);
+        },
+        release: () => undefined,
+      }),
     }),
   };
 });
