@@ -25,32 +25,46 @@ vi.mock('@/lib/db', () => {
       run(db.pg, strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values),
     // postgres.js as lib/rewards/context.ts uses it: the pool's unsafe(text, params), and a transaction's own
     // one-connection client for BEGIN … COMMIT (PGlite is one session, so that connection is that session; COMMIT
-    // answers its tag). Shaped as postgres.js 3.4.9's Query: execute() routes it through query.handler a microtask
-    // later, and query.reject fails it (context.ts guards that routing).
+    // answers COMMIT, or ROLLBACK after a statement in the transaction failed, as Postgres does). Shaped as postgres.js
+    // 3.4.9's Query: execute() routes it through query.handler(query) a microtask later, and query.reject fails it
+    // (context.ts guards that routing).
     pgClient: () => ({ unsafe: (text: string, params: unknown[] = []) => run(db.pg, text, params) }),
-    pgTransactionClient: () => ({
-      unsafe: (text: string, params: unknown[] = []) => {
-        const go = (): Rows =>
-          /^(BEGIN|COMMIT|ROLLBACK)$/.test(text) ? db.pg.exec(text).then(() => Object.assign([], { command: text })) : run(db.pg, text, params);
-        let settle!: { ok: (rows: unknown[]) => void; bad: (e: unknown) => void };
-        const answered = new Promise<unknown[]>((ok, bad) => (settle = { ok, bad }));
-        let executed = false;
-        const query = {
-          handler: () => void go().then(settle.ok, settle.bad),
-          reject: (e: unknown) => settle.bad(e),
-          execute: () => {
-            if (!executed) {
-              executed = true;
-              void Promise.resolve().then(() => query.handler());
-            }
-            return query;
-          },
-          then: (ok?: (rows: unknown[]) => unknown, bad?: (e: unknown) => unknown) => (query.execute(), answered.then(ok, bad)),
-        };
-        return query;
-      },
-      end: async () => undefined,
-    }),
+    pgTransactionClient: () => {
+      let failed = false;
+      return {
+        unsafe: (text: string, params: unknown[] = []) => {
+          const control = (): Rows => {
+            const command = text === 'COMMIT' && failed ? 'ROLLBACK' : text;
+            if (text === 'BEGIN') failed = false;
+            return db.pg.exec(text).then(() => Object.assign([], { command }));
+          };
+          const go = (): Rows =>
+            /^(BEGIN|COMMIT|ROLLBACK)$/.test(text)
+              ? control()
+              : run(db.pg, text, params).catch((e: unknown) => {
+                  failed = true;
+                  throw e;
+                });
+          let settle!: { ok: (rows: unknown[]) => void; bad: (e: unknown) => void };
+          const answered = new Promise<unknown[]>((ok, bad) => (settle = { ok, bad }));
+          let executed = false;
+          const query = {
+            handler: (_routed: unknown) => void go().then(settle.ok, settle.bad),
+            reject: (e: unknown) => settle.bad(e),
+            execute: () => {
+              if (!executed) {
+                executed = true;
+                void Promise.resolve().then(() => query.handler(query));
+              }
+              return query;
+            },
+            then: (ok?: (rows: unknown[]) => unknown, bad?: (e: unknown) => unknown) => (query.execute(), answered.then(ok, bad)),
+          };
+          return query;
+        },
+        end: async () => undefined,
+      };
+    },
   };
 });
 const ctxCalls = vi.hoisted(() => ({ n: 0 }));

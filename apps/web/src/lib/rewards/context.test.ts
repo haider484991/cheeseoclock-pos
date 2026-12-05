@@ -13,6 +13,8 @@ const client = vi.hoisted(() => ({
   calls: [] as Array<{ text: string; params: unknown[]; on: 'pool' | 'tx' }>,
   opened: 0,
   ended: 0,
+  /** The timeout each end() was given (0: destroy at once). */
+  endTimeouts: [] as Array<number | undefined>,
   /** Statements handed to a transaction's client while another of its statements had not answered yet. */
   overlapped: 0,
   /** What COMMIT answers (Postgres answers ROLLBACK when the transaction had failed). */
@@ -20,6 +22,10 @@ const client = vi.hoisted(() => ({
   /** The connection closes while this statement runs (it fails with CONNECTION_CLOSED), or right after it answered. */
   dropDuring: null as string | null,
   dropAfter: null as string | null,
+  /** The connection closes after execute() handed this statement over, before postgres.js routes it. */
+  dropInGap: null as string | null,
+  /** This statement never answers (until the client is destroyed). */
+  hangDuring: null as string | null,
   /** A client whose queries postgres.js would not route through query.handler (another postgres.js). */
   unroutable: false,
   throwOnGet: null as Error | null,
@@ -41,6 +47,7 @@ vi.mock('@/lib/db', () => {
   const txClient = (onclose: () => void) => {
     client.opened += 1;
     let running = 0;
+    const inflight = new Set<(e: unknown) => void>();
     return {
       unsafe: (text: string, params: unknown[] = []) => {
         let started: Promise<unknown> | null = null;
@@ -50,6 +57,7 @@ vi.mock('@/lib/db', () => {
             if (running > 0) client.overlapped += 1;
             running += 1;
             await new Promise((r) => setTimeout(r, 1));
+            if (client.hangDuring === text) await new Promise(() => undefined);
             running -= 1;
             if (client.dropDuring === text) {
               onclose();
@@ -65,14 +73,18 @@ vi.mock('@/lib/db', () => {
         };
         let settle!: { ok: (v: unknown) => void; bad: (e: unknown) => void };
         const answered = new Promise<unknown>((ok, bad) => (settle = { ok, bad }));
+        inflight.add(settle.bad);
+        const done = () => inflight.delete(settle.bad);
+        void answered.then(done, done);
         let executed = false;
         const query = {
-          handler: () => void run().then(settle.ok, settle.bad),
+          handler: (_routed: unknown) => void run().then(settle.ok, settle.bad),
           reject: (e: unknown) => settle.bad(e),
           execute() {
             if (!executed) {
               executed = true;
-              void Promise.resolve().then(() => query.handler());
+              if (client.dropInGap === text) onclose();
+              void Promise.resolve().then(() => query.handler(query));
             }
             return query;
           },
@@ -81,8 +93,13 @@ vi.mock('@/lib/db', () => {
         if (client.unroutable) return { execute: () => undefined, then: answered.then.bind(answered) };
         return query;
       },
-      end: async () => {
+      // As postgres.js's: timeout 0 destroys the connection, failing what is in flight.
+      end: async (o?: { timeout?: number }) => {
         client.ended += 1;
+        client.endTimeouts.push(o?.timeout);
+        if (o?.timeout === 0) {
+          for (const bad of inflight) bad(Object.assign(new Error('write CONNECTION_DESTROYED'), { code: 'CONNECTION_DESTROYED' }));
+        }
       },
     };
   };
@@ -108,10 +125,13 @@ beforeEach(() => {
   client.calls = [];
   client.opened = 0;
   client.ended = 0;
+  client.endTimeouts = [];
   client.overlapped = 0;
   client.commitAnswer = 'COMMIT';
   client.dropDuring = null;
   client.dropAfter = null;
+  client.dropInGap = null;
+  client.hangDuring = null;
   client.unroutable = false;
   client.throwOnGet = null;
 });
@@ -190,6 +210,7 @@ describe('rewardsDb', () => {
     ]);
     expect(client.calls[2]!.params).toEqual(['4']);
     expect([client.opened, client.ended]).toEqual([1, 1]);
+    expect(client.endTimeouts).toEqual([1]); // a healthy connection says goodbye
   });
 
   it('hands the transaction’s statements over one at a time, even when the work sends two at once', async () => {
@@ -227,6 +248,54 @@ describe('rewardsDb', () => {
     ).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
     expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
     expect(client.ended).toBe(1);
+    expect(client.endTimeouts).toEqual([0]); // a closed one has nothing to wait for
+  });
+
+  it('a connection that closes after a statement was handed over but before postgres.js routes it: refused there, never sent', async () => {
+    client.dropInGap = 'INSERT 2';
+    await expect(
+      rewardsDb().tx(async (tx) => {
+        await tx.query('INSERT 1');
+        await tx.query('INSERT 2');
+      }),
+    ).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
+    expect(client.endTimeouts).toEqual([0]);
+  });
+
+  it('a statement a branch of the work sends after the work failed is refused, never run on its own after the ROLLBACK', async () => {
+    let late: Promise<unknown> | undefined;
+    await expect(
+      rewardsDb().tx(async (tx) => {
+        await tx.query('INSERT 1');
+        // A branch the work does not wait for (its outcome kept, so nothing goes unhandled meanwhile).
+        late = new Promise((r) => setTimeout(r, 0)).then(() => tx.query('INSERT LATE')).then(() => 'ran', (e: unknown) => e);
+        throw new Error('the handler refused');
+      }),
+    ).rejects.toThrow('the handler refused');
+    expect(await late).toMatchObject({ message: expect.stringMatching(/after its transaction ended/) });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1', 'ROLLBACK']);
+  });
+
+  it('a statement sent after the work returned is refused too (the COMMIT is the last thing sent)', async () => {
+    let late: Promise<unknown> | undefined;
+    await rewardsDb().tx(async (tx) => {
+      await tx.query('INSERT 1');
+      late = new Promise((r) => setTimeout(r, 0)).then(() => tx.query('INSERT LATE')).then(() => 'ran', (e: unknown) => e);
+    });
+    expect(await late).toMatchObject({ message: expect.stringMatching(/after its transaction ended/) });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1', 'COMMIT']);
+  });
+
+  it('a statement that never answers: past the deadline the client is destroyed and the transaction fails, with no ROLLBACK', async () => {
+    client.hangDuring = 'INSERT 1';
+    const started = Date.now();
+    await expect(rewardsDb({ txDeadlineMs: 30 }).tx(async (tx) => tx.query('INSERT 1'))).rejects.toMatchObject({
+      code: 'CONNECTION_DESTROYED',
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
+    expect(client.endTimeouts).toEqual([0, 0]);
   });
 
   it('a connection that closes between statements: the next one fails at once instead of being sent (never outside the transaction)', async () => {
