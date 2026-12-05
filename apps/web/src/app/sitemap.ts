@@ -21,5 +21,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...statics, ...areas];
+  // The app's account deletion page (launch decision D10: Google Play links it). The invite pages (/r/<code>) are
+  // never listed: they are per person and noindex.
+  const app: MetadataRoute.Sitemap = [{ url: `${SITE_URL}/delete-account`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 }];
+
+  return [...statics, ...areas, ...app];
 }

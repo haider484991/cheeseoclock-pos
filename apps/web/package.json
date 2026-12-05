@@ -13,6 +13,8 @@
     "logo:clean": "node scripts/remove-bg.mjs"
   },
   "dependencies": {
+    "@cheeseoclock/rewards-server": "workspace:*",
+    "@cheeseoclock/rewards-shared": "workspace:*",
     "@cheeseoclock/shared-schemas": "workspace:*",
     "@cheeseoclock/shared-types": "workspace:*",
     "@neondatabase/serverless": "^0.10.4",

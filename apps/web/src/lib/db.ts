@@ -72,7 +72,44 @@ const ONE_STATEMENT_AT_A_TIME = { max_pipeline: 0 };
 /** Values arrive here already as Postgres text (asText): sent as they are, never encoded a second time. */
 const passText = (value: unknown) => (typeof value === 'string' ? value : String(value));
 
+/**
+ * The raw postgres.js client behind sql() for a TCP database: the SAME pool sql() uses (this request's own on Workers,
+ * the instance's elsewhere), with its options (prepare false, one statement at a time, at least 2 connections), never a
+ * second pool. For code that needs what sql() does not offer: transactions (`begin`) and `unsafe(text, values)` with
+ * the rewards app's own value handling (lib/rewards/context.ts). Values go to it as they are, not through asText.
+ *
+ * At least 2 connections, because a rewards transaction holds one while the shop's own reads (the menu, the
+ * heartbeat) run on the other. Throws under the Neon HTTP driver (a Neon address, the dev stand-in): it has no
+ * connection to hold a transaction on.
+ */
+export function pgClient(): postgres.Sql {
+  const url = process.env['DATABASE_URL'];
+  if (!url) throw new Error('DATABASE_URL is not configured');
+  if (usesNeonDriver(url)) {
+    throw new Error('pgClient() needs a TCP Postgres (postgres.js); this DATABASE_URL uses the Neon HTTP driver, which has no transactions');
+  }
+  logRegionsOnce(url);
+  return poolFor(url);
+}
+
 function tcpClient(url: string): NeonQueryFunction<false, false> {
+  const db = poolFor(url);
+  const query = (first: TemplateStringsArray | string, ...rest: unknown[]) => {
+    // What the Neon driver's no-store fetch told Next.js: whatever reads the database is rendered on
+    // request — unless the route says otherwise (every public page is force-static with a revalidate,
+    // and that wins over both). The order tracker and the share images have no such line.
+    noStore();
+    return (
+      typeof first === 'string'
+        ? db.unsafe(first, ((rest[0] as unknown[] | undefined) ?? []).map(asText))
+        : db(first, ...rest.map(asText))
+    ).then((rows) => rows.map((row) => ({ ...row })));
+  };
+  return query as unknown as NeonQueryFunction<false, false>;
+}
+
+/** This request's pool for `url` (Workers), else the instance's: made on first use, the same one every time after. */
+function poolFor(url: string): postgres.Sql {
   const perRequest = requestPools();
   const owner = perRequest ?? pools;
   let pool = owner.get(url);
@@ -120,19 +157,7 @@ function tcpClient(url: string): NeonQueryFunction<false, false> {
     });
     owner.set(url, pool);
   }
-  const db = pool;
-  const query = (first: TemplateStringsArray | string, ...rest: unknown[]) => {
-    // What the Neon driver's no-store fetch told Next.js: whatever reads the database is rendered on
-    // request — unless the route says otherwise (every public page is force-static with a revalidate,
-    // and that wins over both). The order tracker and the share images have no such line.
-    noStore();
-    return (
-      typeof first === 'string'
-        ? db.unsafe(first, ((rest[0] as unknown[] | undefined) ?? []).map(asText))
-        : db(first, ...rest.map(asText))
-    ).then((rows) => rows.map((row) => ({ ...row })));
-  };
-  return query as unknown as NeonQueryFunction<false, false>;
+  return pool;
 }
 
 /**

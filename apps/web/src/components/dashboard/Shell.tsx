@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/BrandMark';
 import type { DashUser } from '@/lib/dashboard/session';
-import { roleWord, seesReports } from '@/lib/dashboard/perms';
+import { roleWord, seesReports, seesRewards } from '@/lib/dashboard/perms';
 import { DashNav } from './DashNav';
 import { IconUser } from './icons';
 
@@ -41,13 +41,13 @@ export function Shell({ user, children }: { user: DashUser; children: ReactNode 
       </header>
       <div className="mx-auto flex max-w-7xl gap-8 px-4 lg:py-6">
         <aside className="sticky top-20 hidden h-max w-56 shrink-0 lg:block">
-          <DashNav reports={seesReports(user)} variant="side" />
+          <DashNav reports={seesReports(user)} rewards={seesRewards(user)} variant="side" />
         </aside>
         <main id="main" className="min-w-0 flex-1 pb-28 pt-4 lg:pb-12 lg:pt-0">
           {children}
         </main>
       </div>
-      <DashNav reports={seesReports(user)} variant="bottom" />
+      <DashNav reports={seesReports(user)} rewards={seesRewards(user)} variant="bottom" />
     </div>
   );
 }

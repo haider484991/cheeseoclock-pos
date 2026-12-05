@@ -124,7 +124,7 @@ describe('an unknown /delivery/<slug> is the site’s own 404 page, never an ISR
     for (const path of [...DELIVERY_AREAS.map((a) => `/delivery/${a.slug}`), '/delivery/nope', '/delivery/DHA-Phase-8', '/delivery/made-up-1']) {
       expect(runs(path), path).toBe(true);
     }
-    for (const path of ['/delivery', '/', '/menu', '/nope', '/delivery/dha-phase-8/opengraph-image', '/api/menu']) {
+    for (const path of ['/delivery', '/', '/menu', '/nope', '/delivery/dha-phase-8/opengraph-image', '/api/menu', '/r/ALI250', '/delete-account', '/privacy', '/.well-known/assetlinks.json']) {
       expect(runs(path), path).toBe(false);
     }
   });

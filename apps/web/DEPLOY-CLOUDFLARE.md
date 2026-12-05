@@ -49,3 +49,60 @@ database with the same till secret.
 
 - In Cloudflare → Workers routes, delete the two routes: Cloudflare then passes requests to the records' target, Vercel.
 - Or set the two records back to DNS only (grey cloud): Cloudflare's DNS then answers with Vercel's addresses again.
+
+## Rewards app
+
+The rewards app's API (`/api/app/v1/*`), its WhatsApp sign-in (inside the WhatsApp webhook), its hook on the till's
+status pushes and its nightly job ship inside this Worker (packages/rewards-server, wired in `src/lib/rewards`). Until
+the secret and the migration below are in place, only `/api/app/v1` answers 503 and the rest of the site is unchanged.
+
+**Secrets** (per Worker, with `npx wrangler secret bulk <file.json>`; a different hash secret on `cheeseoclock-test`):
+
+| Name | What |
+|---|---|
+| `REWARDS_HASH_SECRET` | 32+ random characters (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). It keys every phone, device and code hash and every session. **Never rotate it after launch** (everyone is signed out and the one-welcome-per-phone links break); keep an offline copy |
+| `REWARDS_OWNER_PHONES` | Comma-separated `+923XXXXXXXXX`. Empty in production: the owner works in the dashboard |
+| `REWARDS_REVIEW_PHONES` | The Play review phones, comma-separated `+923XXXXXXXXX`; may be empty. Never an owner phone |
+| `REWARDS_REFERRAL_BASE` | Optional plain var; default `https://www.cheeseoclock.net/r/` |
+| `ANDROID_APP_CERT_SHA256` | Plain var for `/.well-known/assetlinks.json`: the app's signing certificates' SHA-256, comma-separated (colon-hex or 64 hex), **both** Play's app-signing key (Play Console, App integrity) and the upload key. Unset = `[]`, and Android then never opens `/r/<code>` links in the app. Set it **before the first closed-test install**: Android checks once, at install or update |
+
+SMS sign-in and Spin & Win stay off; nothing here switches them on.
+
+**Migration** (`packages/rewards-server/migrations/0001_rewards.sql`: 17 `rw_` tables and one foreign key to
+`web_orders`). Only with the user's OK, and only **outside shop hours (1 PM to 1 AM PKT)**: the foreign key briefly
+locks `web_orders` (the file gives up after 3 s). Run it as **cheeseoclock_web**, the role that owns the shop's tables
+(the file switches to that role and stops under any other); never through the Supabase MCP `apply_migration` or the
+SQL editor, which run as postgres inside their own transaction:
+
+```bash
+psql "<the live database address>" -v ON_ERROR_STOP=1 -f packages/rewards-server/migrations/0001_rewards.sql
+# or, on a PC without psql (the site's own postgres.js; the address stays in its file):
+node apps/web/scripts/run-sql-file.mjs --db-url-file <file with the live address> packages/rewards-server/migrations/0001_rewards.sql
+```
+
+The file is safe to run twice (every table and index is created only if missing).
+
+Run it on the test copy first. The test copy's tables belong to `cheeseoclock_cftest` in schema `cftest`: make its
+copy of the file with the role and the schema line changed (nothing else; the tool stops if either is not found):
+
+```bash
+node packages/rewards-server/migrations/for-schema.mjs packages/rewards-server/migrations/0001_rewards.sql   --role cheeseoclock_cftest --schema cftest > rewards-cftest.sql
+psql "<the test copy's database address>" -v ON_ERROR_STOP=1 -f rewards-cftest.sql
+# or: node apps/web/scripts/run-sql-file.mjs --db-url-file <file with the test copy's address> rewards-cftest.sql
+```
+
+**Cron**: `triggers.crons` `0 21 * * *` (02:00 in Karachi) in both wrangler files runs the nightly job
+(`cloudflare/worker.mjs` `scheduled` → `/api/app/internal/nightly`, 404 to anything but the cron). It settles app
+orders the till's hook missed, prunes old sign-ins and runs levels and lapses, then writes every `rw_` table as JSONL to
+the private bucket under `rewards-export/<UTC date>/`, keeping 30 days. Expiry reminders are counted, never sent.
+
+**Rollback**:
+- Code: deploy the previous build (the routes are new; the till-status hook and the cron do nothing without the
+  tables). A "CHEESE 1234"-shaped WhatsApp text to the shop's number is swallowed (not in the inbox, no
+  auto-reply) only when it is sign-in traffic: its number started a WhatsApp sign-in in the app in the last 30
+  minutes. Any other such text, and every text before the secret and the migration exist, goes on as before. Removing `triggers` from the wrangler file
+  stops the cron.
+- Before launch: `packages/rewards-server/migrations/0001_rewards.down.sql`, the same way as the migration (export the
+  data first: it drops every `rw_` table).
+- After launch: never the down file. Switch rewards off in the dashboard's settings (`rewardsEnabled` false); customers'
+  Cheese Cash stays in the ledger.

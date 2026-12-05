@@ -1,0 +1,4861 @@
+{
+ "publishedAt": "2026-11-14T15:42:12.451Z",
+ "store": {
+  "name": "CHEESE O’CLOCK",
+  "phone": "+923009367865",
+  "tagline": "IT’S ALWAYS CHEESE O’CLOCK.",
+  "whatsapp": null,
+  "addressLine": "SHOP-3, GROUND FLOOR, 41-C, Rahat Commercial Area, Lane No. 3, D.H.A Phase 6, Karachi."
+ },
+ "settings": {
+  "v": 1,
+  "pickup": {
+   "offered": true,
+   "percent": 10,
+   "alsoDelivery": true,
+   "categoryPercents": [
+    {
+     "percent": 20,
+     "categoryId": "01a0ed81-9b87-7554-a5f6-e6da9acaed1c"
+    }
+   ]
+  },
+  "zones": [
+   {
+    "id": "dha-1",
+    "name": "DHA Phase 1",
+    "sort": 0,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 1",
+     "ph 1",
+     "ph1",
+     "dha 1",
+     "dha1",
+     "defence phase 1",
+     "defence 1"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 1"
+   },
+   {
+    "id": "dha-2",
+    "name": "DHA Phase 2",
+    "sort": 1,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 2",
+     "ph 2",
+     "ph2",
+     "dha 2",
+     "dha2",
+     "defence phase 2",
+     "defence 2"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 2"
+   },
+   {
+    "id": "dha-2-ext",
+    "name": "DHA Phase 2 Extension",
+    "sort": 2,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 2 extension",
+     "phase 2 ext",
+     "ph 2 ext",
+     "ph2 ext",
+     "dha phase 2 ext",
+     "dha 2 ext"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 2 Ext"
+   },
+   {
+    "id": "dha-3",
+    "name": "DHA Phase 3",
+    "sort": 3,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 3",
+     "ph 3",
+     "ph3",
+     "dha 3",
+     "dha3",
+     "defence phase 3",
+     "defence 3"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 3"
+   },
+   {
+    "id": "dha-4",
+    "name": "DHA Phase 4",
+    "sort": 4,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 4",
+     "ph 4",
+     "ph4",
+     "dha 4",
+     "dha4",
+     "defence phase 4",
+     "defence 4"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 4"
+   },
+   {
+    "id": "dha-5",
+    "name": "DHA Phase 5",
+    "sort": 5,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 5",
+     "ph 5",
+     "ph5",
+     "dha 5",
+     "dha5",
+     "defence phase 5",
+     "defence 5"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 5"
+   },
+   {
+    "id": "dha-6",
+    "name": "DHA Phase 6",
+    "sort": 6,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 6",
+     "ph 6",
+     "ph6",
+     "dha 6",
+     "dha6",
+     "defence phase 6",
+     "defence 6"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 6"
+   },
+   {
+    "id": "dha-7",
+    "name": "DHA Phase 7",
+    "sort": 7,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 7",
+     "ph 7",
+     "ph7",
+     "dha 7",
+     "dha7",
+     "defence phase 7",
+     "defence 7"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 7"
+   },
+   {
+    "id": "dha-7-ext",
+    "name": "DHA Phase 7 Extension",
+    "sort": 8,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 7 extension",
+     "phase 7 ext",
+     "ph 7 ext",
+     "ph7 ext",
+     "dha phase 7 ext",
+     "dha 7 ext"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Phase 7 Ext"
+   },
+   {
+    "id": "dha-8",
+    "name": "DHA Phase 8",
+    "sort": 9,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "phase 8",
+     "ph 8",
+     "ph8",
+     "dha 8",
+     "dha8",
+     "defence phase 8",
+     "defence 8"
+    ],
+    "feeCents": 25000,
+    "feeItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+    "shortName": "Phase 8"
+   },
+   {
+    "id": "emaar",
+    "name": "Emaar Crescent Bay (DHA)",
+    "sort": 10,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "emaar",
+     "emaar crescent bay",
+     "crescent bay"
+    ],
+    "feeCents": 25000,
+    "feeItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+    "shortName": "Emaar"
+   },
+   {
+    "id": "creek-vista",
+    "name": "Creek Vista (DHA)",
+    "sort": 11,
+    "group": "DHA",
+    "active": true,
+    "aliases": [
+     "creek vista"
+    ],
+    "feeCents": 25000,
+    "feeItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+    "shortName": "Creek Vista"
+   },
+   {
+    "id": "clifton-1",
+    "name": "Clifton Block 1",
+    "sort": 12,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 1",
+     "clifton blk 1",
+     "block 1 clifton",
+     "blk 1 clifton"
+    ],
+    "feeCents": 25000,
+    "feeItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+    "shortName": "Block 1"
+   },
+   {
+    "id": "clifton-2",
+    "name": "Clifton Block 2",
+    "sort": 13,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 2",
+     "clifton blk 2",
+     "block 2 clifton",
+     "blk 2 clifton"
+    ],
+    "feeCents": 25000,
+    "feeItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+    "shortName": "Block 2"
+   },
+   {
+    "id": "clifton-3",
+    "name": "Clifton Block 3",
+    "sort": 14,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 3",
+     "clifton blk 3",
+     "block 3 clifton",
+     "blk 3 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 3"
+   },
+   {
+    "id": "clifton-4",
+    "name": "Clifton Block 4",
+    "sort": 15,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 4",
+     "clifton blk 4",
+     "block 4 clifton",
+     "blk 4 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 4"
+   },
+   {
+    "id": "clifton-5",
+    "name": "Clifton Block 5",
+    "sort": 16,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 5",
+     "clifton blk 5",
+     "block 5 clifton",
+     "blk 5 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 5"
+   },
+   {
+    "id": "clifton-6",
+    "name": "Clifton Block 6",
+    "sort": 17,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 6",
+     "clifton blk 6",
+     "block 6 clifton",
+     "blk 6 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 6"
+   },
+   {
+    "id": "clifton-7",
+    "name": "Clifton Block 7",
+    "sort": 18,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 7",
+     "clifton blk 7",
+     "block 7 clifton",
+     "blk 7 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 7"
+   },
+   {
+    "id": "clifton-8",
+    "name": "Clifton Block 8",
+    "sort": 19,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 8",
+     "clifton blk 8",
+     "block 8 clifton",
+     "blk 8 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 8"
+   },
+   {
+    "id": "clifton-9",
+    "name": "Clifton Block 9",
+    "sort": 20,
+    "group": "Clifton",
+    "active": true,
+    "aliases": [
+     "clifton 9",
+     "clifton blk 9",
+     "block 9 clifton",
+     "blk 9 clifton"
+    ],
+    "feeCents": 20000,
+    "feeItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+    "shortName": "Block 9"
+   },
+   {
+    "id": "abysinya-lines",
+    "name": "Abysinya lines",
+    "sort": 21,
+    "group": "Abysinya",
+    "active": true,
+    "aliases": [],
+    "feeCents": 40000,
+    "feeItemId": "ba0442a2-abe5-5924-9c0d-0e78c2b91bef",
+    "shortName": "Abysinya lines"
+   },
+   {
+    "id": "korangi",
+    "name": "Korangi",
+    "sort": 22,
+    "group": "Brooks churangi",
+    "active": true,
+    "aliases": [],
+    "feeCents": 50000,
+    "feeItemId": "c1395187-84b6-5ec7-9d31-0012a9d42f8e",
+    "shortName": "Brooks churangi"
+   }
+  ]
+ },
+ "categories": [
+  {
+   "posCategoryId": "01a0ed81-9b88-7554-a5f7-472645493278",
+   "name": "Value Deals",
+   "displayOrder": 1,
+   "items": [
+    {
+     "name": "Mega Cheese Box",
+     "imageUrl": null,
+     "posItemId": "01a16cee-8648-722e-b685-e69b49747a50",
+     "sortOrder": 0,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 480000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-7caa9f83df32",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-9487af04031d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-acb62612ac37",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-c1cde8c0edaa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-deff129c6fe6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-f31967018c8f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb7-7554-a624-0e92235f46e8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb8-7554-a624-24149d27e939",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb7-7554-a623-625175ca4b4e",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: burger",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Burger: Signature Cheese Dipped",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863d-722e-b681-8263f86a0c57",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Burger: Nashville Authentic (Hot)",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863d-722e-b681-9b41fd0cdd57",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863d-722e-b681-6cd9501c7001",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 1 litre drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-2eb4c0d7d8c4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-4442c0d3ca3e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-5eeda0741e0c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-748ece9bd15c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-8b2172b31183",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 3,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb8-7554-a625-123b037db7c1",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8640-722e-b682-ec1aefc44948",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8640-722e-b683-060679b7d4c9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8640-722e-b683-18f0868354fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8641-722e-b683-33d3d8593dad",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8641-722e-b683-4d737437c326",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8641-722e-b683-625f53993da7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8641-722e-b683-7fb101d60e28",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8641-722e-b683-943277454194",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8642-722e-b683-acb40eda1a62",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 4,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8640-722e-b682-d7e650fb3b92",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 2nd dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "2nd dip: Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8642-722e-b683-da667a2c305e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8642-722e-b683-f3024f67db9e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8642-722e-b684-0b9720b9f485",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8643-722e-b684-245245f9e21b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8643-722e-b684-3c36a4c01528",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8643-722e-b684-54248e1c6ee9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8643-722e-b684-6f301543ae26",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8643-722e-b684-809e312cbd4d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8643-722e-b684-9ffcd56ac91d",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 5,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8642-722e-b683-c05c567fe71f",
+       "selectionType": "single"
+      },
+      {
+       "name": "Dips on the side",
+       "maxSelect": 9,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Side of Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-c9e7b3ec5e73",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-e5cf342736df",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-faf76ddfef39",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-142832e2403b",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-2c825ca11f18",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-44e8b23df03d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-5a456507c424",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cca-7554-a634-72cf9619061d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cca-7554-a634-8f888979cb79",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 6,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc9-7554-a633-b06b07334fff",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Extras · Burgers",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Add cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-9b112d936f8e",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 7,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc8-7554-a633-831902a351f0",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Leave out · Deals",
+       "maxSelect": 10,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "No onion",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc6-7554-a631-bc2c4c20d205",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No bell pepper",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc6-7554-a631-d28e5600a14d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No olives",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc7-7554-a631-ea471e201a5b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No mushrooms",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-0106f43d34cc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No tomato",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-1b2b2468989e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No jalapeño",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-322e2e2e9788",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No pickles",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-49e60d596937",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No garlic powder",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-66380cc7eae5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No sauce",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-7b0c28315029",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No cheese",
+         "isDefault": false,
+         "sortOrder": 9,
+         "posModifierId": "01a0ed81-9cc7-7554-a632-9244866e0e66",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 8,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc6-7554-a631-a7af15c60a69",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Comes with · Signature Crispy + fries",
+       "maxSelect": 2,
+       "minSelect": 2,
+       "modifiers": [
+        {
+         "name": "Signature Crispy burger",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1940-7222-a3f8-538370768cd1",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Regular fries",
+         "isDefault": true,
+         "sortOrder": 1,
+         "posModifierId": "01a172f0-1940-7222-a3f8-6b6762233527",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 9,
+       "isRequired": true,
+       "posGroupId": "01a172f0-193f-7222-a3f8-3df89ca324d1",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Double Large",
+     "imageUrl": null,
+     "posItemId": "01a16cee-865b-722e-b692-e7089b466881",
+     "sortOrder": 1,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 340000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large signature pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature: Shawarma Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863c-722e-b680-f1670d7bdfba",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Signature: Crown Crust",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863c-722e-b681-0d631d29c80a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Signature: Cheesy Star",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863c-722e-b681-2023ff833f1e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Signature: Meat Lovers",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863d-722e-b681-3a2134bc22e0",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Signature: Cheetos",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863d-722e-b681-5184738be7c3",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863c-722e-b680-d9c7bfee62ed",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 1 litre drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-2eb4c0d7d8c4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-4442c0d3ca3e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-5eeda0741e0c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-748ece9bd15c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-8b2172b31183",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb8-7554-a625-123b037db7c1",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8640-722e-b682-ec1aefc44948",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8640-722e-b683-060679b7d4c9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8640-722e-b683-18f0868354fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8641-722e-b683-33d3d8593dad",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8641-722e-b683-4d737437c326",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8641-722e-b683-625f53993da7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8641-722e-b683-7fb101d60e28",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8641-722e-b683-943277454194",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8642-722e-b683-acb40eda1a62",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 3,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8640-722e-b682-d7e650fb3b92",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Pizzas & Nuggets",
+     "imageUrl": null,
+     "posItemId": "01a16cee-8664-722e-b69c-83d502e6a74e",
+     "sortOrder": 2,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 350000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-7caa9f83df32",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-9487af04031d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-acb62612ac37",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-c1cde8c0edaa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-deff129c6fe6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-f31967018c8f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb7-7554-a624-0e92235f46e8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb8-7554-a624-24149d27e939",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb7-7554-a623-625175ca4b4e",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 1 litre drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-2eb4c0d7d8c4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-4442c0d3ca3e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-5eeda0741e0c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-748ece9bd15c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-8b2172b31183",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb8-7554-a625-123b037db7c1",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8640-722e-b682-ec1aefc44948",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8640-722e-b683-060679b7d4c9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8640-722e-b683-18f0868354fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8641-722e-b683-33d3d8593dad",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8641-722e-b683-4d737437c326",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8641-722e-b683-625f53993da7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8641-722e-b683-7fb101d60e28",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8641-722e-b683-943277454194",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8642-722e-b683-acb40eda1a62",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 3,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8640-722e-b682-d7e650fb3b92",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 2nd dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "2nd dip: Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8642-722e-b683-da667a2c305e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8642-722e-b683-f3024f67db9e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8642-722e-b684-0b9720b9f485",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8643-722e-b684-245245f9e21b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8643-722e-b684-3c36a4c01528",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8643-722e-b684-54248e1c6ee9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8643-722e-b684-6f301543ae26",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8643-722e-b684-809e312cbd4d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "2nd dip: Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8643-722e-b684-9ffcd56ac91d",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 4,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8642-722e-b683-c05c567fe71f",
+       "selectionType": "single"
+      },
+      {
+       "name": "Comes with · nuggets",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Chicken nuggets (5 pcs)",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1942-7222-a3f9-2c1b0bd74d17",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 7,
+       "isRequired": true,
+       "posGroupId": "01a172f0-1942-7222-a3f9-159fe6983d53",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Loaded Combo",
+     "imageUrl": null,
+     "posItemId": "01a16cee-8672-722e-b6a7-7d7c95551fc4",
+     "sortOrder": 3,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 210000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-7caa9f83df32",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-9487af04031d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-acb62612ac37",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-c1cde8c0edaa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-deff129c6fe6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-f31967018c8f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb7-7554-a624-0e92235f46e8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb8-7554-a624-24149d27e939",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb7-7554-a623-625175ca4b4e",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 345 ml drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863e-722e-b681-ca5ddedaddb5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863e-722e-b681-e5e2158ddbd5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863e-722e-b681-f84267fe6579",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863e-722e-b682-17124921a5f0",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863e-722e-b682-2f506e662968",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863e-722e-b681-b40e9cda5bfb",
+       "selectionType": "single"
+      },
+      {
+       "name": "Comes with · loaded fries",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Loaded Fries",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1942-7222-a3f9-5fdd925805f4",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 4,
+       "isRequired": true,
+       "posGroupId": "01a172f0-1942-7222-a3f9-46c0c9028dbd",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Large & Chilled",
+     "imageUrl": null,
+     "posItemId": "01a16cee-8678-722e-b6ad-5eab745918ea",
+     "sortOrder": 4,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 180000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 1 litre drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-2eb4c0d7d8c4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-4442c0d3ca3e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-5eeda0741e0c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-748ece9bd15c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb9-7554-a625-8b2172b31183",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb8-7554-a625-123b037db7c1",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-8640-722e-b682-ec1aefc44948",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-8640-722e-b683-060679b7d4c9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-8640-722e-b683-18f0868354fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-8641-722e-b683-33d3d8593dad",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8641-722e-b683-4d737437c326",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a16cee-8641-722e-b683-625f53993da7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a16cee-8641-722e-b683-7fb101d60e28",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a16cee-8641-722e-b683-943277454194",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a16cee-8642-722e-b683-acb40eda1a62",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8640-722e-b682-d7e650fb3b92",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Cheese Partners",
+     "imageUrl": null,
+     "posItemId": "01a16cee-867e-722e-b6b3-53bc015b2c8f",
+     "sortOrder": 5,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 130000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-7caa9f83df32",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-9487af04031d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-acb62612ac37",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-c1cde8c0edaa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-deff129c6fe6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-f31967018c8f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb7-7554-a624-0e92235f46e8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb8-7554-a624-24149d27e939",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb7-7554-a623-625175ca4b4e",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 345 ml drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863e-722e-b681-ca5ddedaddb5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863e-722e-b681-e5e2158ddbd5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863e-722e-b681-f84267fe6579",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863e-722e-b682-17124921a5f0",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863e-722e-b682-2f506e662968",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863e-722e-b681-b40e9cda5bfb",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 2nd 345 ml drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863f-722e-b682-598917cf8b34",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863f-722e-b682-746b2dacb4bc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863f-722e-b682-8c4dc9c7f14b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863f-722e-b682-a5723a7be460",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8640-722e-b682-bf8a7a00687a",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863f-722e-b682-407414754f65",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Burger Duo",
+     "imageUrl": null,
+     "posItemId": "01a16cee-8683-722e-b6b9-0eb6cb14c3a5",
+     "sortOrder": 6,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 190000,
+     "modifierGroups": [
+      {
+       "name": "Deal: burger",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Burger: Signature Cheese Dipped",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863d-722e-b681-8263f86a0c57",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Burger: Nashville Authentic (Hot)",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863d-722e-b681-9b41fd0cdd57",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863d-722e-b681-6cd9501c7001",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 345 ml drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863e-722e-b681-ca5ddedaddb5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863e-722e-b681-e5e2158ddbd5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863e-722e-b681-f84267fe6579",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863e-722e-b682-17124921a5f0",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863e-722e-b682-2f506e662968",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863e-722e-b681-b40e9cda5bfb",
+       "selectionType": "single"
+      },
+      {
+       "name": "Deal: 2nd 345 ml drink",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863f-722e-b682-598917cf8b34",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863f-722e-b682-746b2dacb4bc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863f-722e-b682-8c4dc9c7f14b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863f-722e-b682-a5723a7be460",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-8640-722e-b682-bf8a7a00687a",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863f-722e-b682-407414754f65",
+       "selectionType": "single"
+      },
+      {
+       "name": "Comes with · Signature Crispy + fries",
+       "maxSelect": 2,
+       "minSelect": 2,
+       "modifiers": [
+        {
+         "name": "Signature Crispy burger",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1940-7222-a3f8-538370768cd1",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Regular fries",
+         "isDefault": true,
+         "sortOrder": 1,
+         "posModifierId": "01a172f0-1940-7222-a3f8-6b6762233527",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 5,
+       "isRequired": true,
+       "posGroupId": "01a172f0-193f-7222-a3f8-3df89ca324d1",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Classic Crispy Deal",
+     "imageUrl": null,
+     "posItemId": "01a12bcc-f52d-7995-bbf5-8f6107178919",
+     "sortOrder": 7,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 85000,
+     "modifierGroups": [
+      {
+       "name": "Choose a Drink· 345 ml",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-ad7b8d24b8af",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-c297b537a293",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-db63f7679588",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-f3e2e35f2f84",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb4-7554-a621-081efd830463",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb3-7554-a620-961389115aed",
+       "selectionType": "single"
+      },
+      {
+       "name": "Comes with · Classic Crispy + fries",
+       "maxSelect": 2,
+       "minSelect": 2,
+       "modifiers": [
+        {
+         "name": "Classic Crispy burger",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1941-7222-a3f8-9ccec6bf0079",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Regular fries",
+         "isDefault": true,
+         "sortOrder": 1,
+         "posModifierId": "01a172f0-1941-7222-a3f8-b7555bfd2c63",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a172f0-1941-7222-a3f8-87e4a0286e65",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Signature Crispy Deal",
+     "imageUrl": null,
+     "posItemId": "01a177b6-add7-7992-850b-47458f8bd662",
+     "sortOrder": 8,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 95000,
+     "modifierGroups": [
+      {
+       "name": "Comes with · Signature Crispy + fries",
+       "maxSelect": 2,
+       "minSelect": 2,
+       "modifiers": [
+        {
+         "name": "Signature Crispy burger",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1940-7222-a3f8-538370768cd1",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Regular fries",
+         "isDefault": true,
+         "sortOrder": 1,
+         "posModifierId": "01a172f0-1940-7222-a3f8-6b6762233527",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a172f0-193f-7222-a3f8-3df89ca324d1",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Choose a flavour · 345 ml",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863a-722e-b67f-d787a2ddee0d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863a-722e-b67f-eae63c343937",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863a-722e-b680-009b79ba4569",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863b-722e-b680-19566b8dc3a4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863b-722e-b680-30eccd07979e",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8635-722e-b67f-b8f2a67c7b28",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Cheese Dipped Deal",
+     "imageUrl": null,
+     "posItemId": "01a12b99-8a99-7995-bbf4-3cd1662ef54e",
+     "sortOrder": 9,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 105000,
+     "modifierGroups": [
+      {
+       "name": "Choose a Drink· 345 ml",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-ad7b8d24b8af",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-c297b537a293",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-db63f7679588",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb4-7554-a620-f3e2e35f2f84",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb4-7554-a621-081efd830463",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb3-7554-a620-961389115aed",
+       "selectionType": "single"
+      },
+      {
+       "name": "Comes with · Cheese Dipped + fries",
+       "maxSelect": 2,
+       "minSelect": 2,
+       "modifiers": [
+        {
+         "name": "Cheese Dipped burger",
+         "isDefault": true,
+         "sortOrder": 0,
+         "posModifierId": "01a172f0-1941-7222-a3f8-e15ae8917648",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Regular fries",
+         "isDefault": true,
+         "sortOrder": 1,
+         "posModifierId": "01a172f0-1941-7222-a3f8-fcfac6594e11",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a172f0-1941-7222-a3f8-cd3b4fc39f90",
+       "selectionType": "multi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b87-7554-a5f6-f9cdd63dbce4",
+   "name": "Burgers",
+   "displayOrder": 2,
+   "items": [
+    {
+     "name": "Classic Crispy Chicken",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d04-7554-a66f-e2a8e1046dd0",
+     "sortOrder": 21,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 70000,
+     "modifierGroups": [
+      {
+       "name": "Dips on the side",
+       "maxSelect": 9,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Side of Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-c9e7b3ec5e73",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-e5cf342736df",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-faf76ddfef39",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-142832e2403b",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-2c825ca11f18",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-44e8b23df03d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-5a456507c424",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cca-7554-a634-72cf9619061d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cca-7554-a634-8f888979cb79",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc9-7554-a633-b06b07334fff",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Extras · Burgers",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Add cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-9b112d936f8e",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc8-7554-a633-831902a351f0",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Add a drink",
+       "maxSelect": 3,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cca-7554-a634-bdd5058b46de",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cca-7554-a634-d11e971442b0",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cca-7554-a634-ee50c3c41ca6",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cca-7554-a635-07d7bcec3aab",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cca-7554-a635-198f9d20114b",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cca-7554-a635-36e6d67330fd",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-4b4e68c4023d",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-660828aebd43",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-790cafca9aa1",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 9,
+         "posModifierId": "01a0ed81-9ccc-7554-a635-978d2e124538",
+         "priceDeltaCents": 25000
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cca-7554-a634-a3f75afb17fb",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Leave out · Classic Crispy Chicken",
+       "maxSelect": 4,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "No mayo",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc2-7554-a62e-7121a6056be4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No lettuce",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc3-7554-a62e-8e89a581aa51",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No butter",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc3-7554-a62e-a7fd6e27589e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No ketchup",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc3-7554-a62e-bb95586c34d0",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 3,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc2-7554-a62e-5c5a20295dff",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Crispy Signature",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d07-7554-a672-4113974bbe03",
+     "sortOrder": 22,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 80000,
+     "modifierGroups": [
+      {
+       "name": "Choose your dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-bdb268e31b1a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-d223f04a592e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-ed95e6898746",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-00a6ef414670",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-1952f494b55f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-37c8f75637aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-4d5651bbd68d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-60ef2e7564c8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-7e8637124aa2",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb2-7554-a61f-a0ef7da18437",
+       "selectionType": "single"
+      },
+      {
+       "name": "Extras · Burgers",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Add cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-9b112d936f8e",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc8-7554-a633-831902a351f0",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Signature Cheese Dipped",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d09-7554-a675-4dd84c2255bf",
+     "sortOrder": 23,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 90000,
+     "modifierGroups": [
+      {
+       "name": "Choose your dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-bdb268e31b1a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-d223f04a592e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-ed95e6898746",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-00a6ef414670",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-1952f494b55f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-37c8f75637aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-4d5651bbd68d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-60ef2e7564c8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-7e8637124aa2",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb2-7554-a61f-a0ef7da18437",
+       "selectionType": "single"
+      },
+      {
+       "name": "Extras · Burgers",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Add cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-9b112d936f8e",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc8-7554-a633-831902a351f0",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Nashville Authentic (Hot)",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d0c-7554-a678-731ab8baaccf",
+     "sortOrder": 24,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 95000,
+     "modifierGroups": [
+      {
+       "name": "Extras · Burgers",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Add cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-9b112d936f8e",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc8-7554-a633-831902a351f0",
+       "selectionType": "multi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a116d7-f71b-7220-afb3-78fbb4f4fdd4",
+   "name": "Buy 1 Get 1 Deals",
+   "displayOrder": 2,
+   "items": [
+    {
+     "name": "Large + Free Burger or Side",
+     "imageUrl": null,
+     "posItemId": "01a116d7-f75a-7220-afb7-0c5e484c2234",
+     "sortOrder": 48,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 200000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Free: burger or side",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Free: Classic Crispy Chicken",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a116d7-f752-7220-afb3-ae1b7a3c80b6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Crispy Signature",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a116d7-f753-7220-afb3-c5b2277d4d11",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Cheese Dipped",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a116d7-f753-7220-afb3-df65c1757683",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Regular Fries",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a116d7-f753-7220-afb3-f7073e6c222d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Large Fries",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a116d7-f753-7220-afb4-0c0aa41c0651",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Masala Fries",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a116d7-f754-7220-afb4-25099f7890ad",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Mayo Masala Fries",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a116d7-f754-7220-afb4-3c6dbdb73b45",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Nuggets",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a116d7-f754-7220-afb4-52bb927c970e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Baked Wings",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a116d7-f755-7220-afb4-6b6dae3436cb",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Loaded Fries (pick-up only)",
+         "isDefault": false,
+         "sortOrder": 9,
+         "posModifierId": "01a116d7-f755-7220-afb4-84a2cab9da56",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a116d7-f752-7220-afb3-935b3773d0b4",
+       "selectionType": "single"
+      },
+      {
+       "name": "Free item's dip",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a116d7-f758-7220-afb6-34bd03db7297",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a116d7-f759-7220-afb6-4ca01539f23a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a116d7-f759-7220-afb6-611ffeeadebe",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a116d7-f759-7220-afb6-7873a9bda1f8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a116d7-f759-7220-afb6-910113f66f46",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a116d7-f759-7220-afb6-aa5bffbb08b9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a116d7-f75a-7220-afb6-c07728d8a10b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a116d7-f75a-7220-afb6-dee63b573ad7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a116d7-f75a-7220-afb6-f3393a3a5056",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a116d7-f758-7220-afb6-1b1deb5739a6",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Large + Free Medium",
+     "imageUrl": null,
+     "posItemId": "01a116d7-f76d-7220-afc1-1096f7dfd2b1",
+     "sortOrder": 49,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 200000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Large pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Large: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-c8e9668772df",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-e49876b34669",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb5-7554-a621-f95141eae497",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-11eae08a5271",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-2a2a0639c6bd",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb5-7554-a622-4466d5ad22fc",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-5ad0d633e8d6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Large: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb6-7554-a622-758ea0ca6304",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb5-7554-a621-b39cf9d93fb9",
+       "selectionType": "single"
+      },
+      {
+       "name": "Free: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Free Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a116d7-f757-7220-afb5-5828604f880c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a116d7-f757-7220-afb5-70f0dcea3706",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a116d7-f757-7220-afb5-88258116f1aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a116d7-f757-7220-afb5-a4f968788498",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a116d7-f757-7220-afb5-bfcf46c4a4c4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a116d7-f758-7220-afb5-d653abe3679d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a116d7-f758-7220-afb5-ef6a6a79bd92",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a116d7-f758-7220-afb6-0262e557a581",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a116d7-f756-7220-afb5-46464060db8e",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Medium + Free Side",
+     "imageUrl": null,
+     "posItemId": "01a116d7-f77d-7220-afca-0751f1b6d14f",
+     "sortOrder": 50,
+     "noDiscount": true,
+     "taxRateBps": 1500,
+     "description": null,
+     "taxIncluded": true,
+     "basePriceCents": 150000,
+     "modifierGroups": [
+      {
+       "name": "Deal: Medium pizza",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Medium: Fajita Pizza",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-7caa9f83df32",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Supreme",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-9487af04031d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Malai Supreme",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-acb62612ac37",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Pizza",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-c1cde8c0edaa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Chicken Tikka Malai",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-deff129c6fe6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Cheesalious",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb7-7554-a623-f31967018c8f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Veggie Lovers",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb7-7554-a624-0e92235f46e8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Medium: Classic Pepperoni",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb8-7554-a624-24149d27e939",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb7-7554-a623-625175ca4b4e",
+       "selectionType": "single"
+      },
+      {
+       "name": "Free: side",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Free: Regular Fries",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a116d7-f755-7220-afb4-b0e3e2d46513",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Large Fries",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a116d7-f756-7220-afb4-c9e9f9cd1889",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Masala Fries",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a116d7-f756-7220-afb4-e1a914fef8d2",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Signature Mayo Masala Fries",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a116d7-f756-7220-afb4-fb0596518154",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Nuggets",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a116d7-f756-7220-afb5-158c7e259ef6",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Free: Baked Wings",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a116d7-f756-7220-afb5-2ad9de407927",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": true,
+       "posGroupId": "01a116d7-f755-7220-afb4-9cb614e93195",
+       "selectionType": "single"
+      },
+      {
+       "name": "Free item's dip",
+       "maxSelect": 1,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a116d7-f758-7220-afb6-34bd03db7297",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a116d7-f759-7220-afb6-4ca01539f23a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a116d7-f759-7220-afb6-611ffeeadebe",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a116d7-f759-7220-afb6-7873a9bda1f8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a116d7-f759-7220-afb6-910113f66f46",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a116d7-f759-7220-afb6-aa5bffbb08b9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a116d7-f75a-7220-afb6-c07728d8a10b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a116d7-f75a-7220-afb6-dee63b573ad7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a116d7-f75a-7220-afb6-f3393a3a5056",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a116d7-f758-7220-afb6-1b1deb5739a6",
+       "selectionType": "single"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b87-7554-a5f6-cea443eaa043",
+   "name": "Signature Pizzas",
+   "displayOrder": 3,
+   "items": [
+    {
+     "name": "Shawarma Pizza — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cf6-7554-a660-bad9bef4dbc3",
+     "sortOrder": 16,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 220000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Crown Crust — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cf9-7554-a663-ae9c1d3cca89",
+     "sortOrder": 17,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 220000,
+     "modifierGroups": [
+      {
+       "name": "Choose your dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-bdb268e31b1a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-d223f04a592e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-ed95e6898746",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-00a6ef414670",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-1952f494b55f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-37c8f75637aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-4d5651bbd68d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-60ef2e7564c8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-7e8637124aa2",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb2-7554-a61f-a0ef7da18437",
+       "selectionType": "single"
+      },
+      {
+       "name": "Dips on the side",
+       "maxSelect": 9,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Side of Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-c9e7b3ec5e73",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-e5cf342736df",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-faf76ddfef39",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-142832e2403b",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-2c825ca11f18",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-44e8b23df03d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-5a456507c424",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cca-7554-a634-72cf9619061d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cca-7554-a634-8f888979cb79",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 1,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc9-7554-a633-b06b07334fff",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Extra toppings",
+       "maxSelect": 8,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Extra cheese",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc8-7554-a632-c0f14b905a8c",
+         "priceDeltaCents": 15000
+        },
+        {
+         "name": "Extra onion",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc8-7554-a632-d9e8cfbdc7a6",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra bell pepper",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc8-7554-a632-f54e4da1cb03",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra olives",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc8-7554-a633-0c650e323655",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra mushrooms",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc8-7554-a633-27f0daa96da4",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra tomato",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc8-7554-a633-3f17f5ed8ae9",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra jalapeño",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc8-7554-a633-50460da7f205",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Extra pickles",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cc8-7554-a633-682694790929",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 2,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc7-7554-a632-ac6c096f0d48",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Add a drink",
+       "maxSelect": 3,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cca-7554-a634-bdd5058b46de",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cca-7554-a634-d11e971442b0",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Diet cola 345 ml",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cca-7554-a634-ee50c3c41ca6",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Diet cola 1 litre",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cca-7554-a635-07d7bcec3aab",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Lemon-lime 345 ml",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cca-7554-a635-198f9d20114b",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Lemon-lime 1 litre",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cca-7554-a635-36e6d67330fd",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Orange 345 ml",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-4b4e68c4023d",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Orange 1 litre",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-660828aebd43",
+         "priceDeltaCents": 25000
+        },
+        {
+         "name": "Citrus 345 ml",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9ccb-7554-a635-790cafca9aa1",
+         "priceDeltaCents": 12000
+        },
+        {
+         "name": "Citrus 1 litre",
+         "isDefault": false,
+         "sortOrder": 9,
+         "posModifierId": "01a0ed81-9ccc-7554-a635-978d2e124538",
+         "priceDeltaCents": 25000
+        }
+       ],
+       "sortOrder": 3,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cca-7554-a634-a3f75afb17fb",
+       "selectionType": "multi"
+      },
+      {
+       "name": "Leave out · Crown Crust",
+       "maxSelect": 10,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "No onion",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cbf-7554-a62a-cfbc9952cb6c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No bell pepper",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cbf-7554-a62a-e22e3d32c224",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No olives",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cbf-7554-a62a-ff5b9f7343d7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No jalapeño",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-12b221b3e3a4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No garlic powder",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-29bfc6d8542e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No creamy sriracha",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-43c16bb35979",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No chicken",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-5c961d911314",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No kabab",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-73a5fdf2b84c",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No sauce",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cbf-7554-a62b-8fda296cc68b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "No cheese",
+         "isDefault": false,
+         "sortOrder": 9,
+         "posModifierId": "01a0ed81-9cc0-7554-a62b-a5474a5630f8",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 4,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cbf-7554-a62a-b2f1c2418a47",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Cheesy Star — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cfc-7554-a667-46f55fb610ff",
+     "sortOrder": 18,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 220000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Meat Lovers — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cff-7554-a66a-4365c43741ea",
+     "sortOrder": 19,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 220000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Cheetos — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d01-7554-a66d-15e65b4f9b2d",
+     "sortOrder": 20,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 220000,
+     "modifierGroups": []
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b87-7554-a5f6-e6da9acaed1c",
+   "name": "Pizza",
+   "displayOrder": 5,
+   "items": [
+    {
+     "name": "Fajita Pizza — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ccc-7554-a635-ab4235d0c33a",
+     "sortOrder": 0,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Fajita Pizza — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ccf-7554-a638-5b32e0dbc2d2",
+     "sortOrder": 1,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": [
+      {
+       "name": "Dips on the side",
+       "maxSelect": 9,
+       "minSelect": 0,
+       "modifiers": [
+        {
+         "name": "Side of Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-c9e7b3ec5e73",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-e5cf342736df",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cc9-7554-a633-faf76ddfef39",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-142832e2403b",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-2c825ca11f18",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-44e8b23df03d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cc9-7554-a634-5a456507c424",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cca-7554-a634-72cf9619061d",
+         "priceDeltaCents": 10000
+        },
+        {
+         "name": "Side of Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cca-7554-a634-8f888979cb79",
+         "priceDeltaCents": 10000
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": false,
+       "posGroupId": "01a0ed81-9cc9-7554-a633-b06b07334fff",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Classic Supreme — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cd2-7554-a63b-08ad42cd7234",
+     "sortOrder": 2,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Classic Supreme — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cd4-7554-a63d-cba281d26f19",
+     "sortOrder": 3,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Malai Supreme — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cd7-7554-a640-89121a2b1755",
+     "sortOrder": 4,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Malai Supreme — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cda-7554-a643-4b1edb3f1905",
+     "sortOrder": 5,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Chicken Tikka Pizza — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cdc-7554-a646-0c3d81d0b44f",
+     "sortOrder": 6,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Chicken Tikka Pizza — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cdf-7554-a648-98528cf5a157",
+     "sortOrder": 7,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Chicken Tikka Malai — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ce1-7554-a64b-2bb6186d595f",
+     "sortOrder": 8,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Chicken Tikka Malai — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ce4-7554-a64d-dae3760f1166",
+     "sortOrder": 9,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Cheesalious — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ce6-7554-a650-8df3575a14f7",
+     "sortOrder": 10,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Cheesalious — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ce9-7554-a653-0ca3e9a298e1",
+     "sortOrder": 11,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Veggie Lovers — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ceb-7554-a655-897367b59a4a",
+     "sortOrder": 12,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": [
+      {
+       "name": "Veggie Lovers — Choose 5 veggies",
+       "maxSelect": 5,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Onion",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb1-7554-a61e-fe4caa496553",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Green bell pepper",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-1631fec328a3",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Olives",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-2f19b40424c5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Mushroom",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-40bbc5c50388",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Tomato",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-59a9d4c8b515",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Jalapeño",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-77f77d33e41e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Pickle",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-8fae494e34d7",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb1-7554-a61e-e0b8ad23707f",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Veggie Lovers — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9ced-7554-a658-95bc3fdbf20e",
+     "sortOrder": 13,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": [
+      {
+       "name": "Veggie Lovers — Choose 5 veggies",
+       "maxSelect": 5,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Onion",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb1-7554-a61e-fe4caa496553",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Green bell pepper",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-1631fec328a3",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Olives",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-2f19b40424c5",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Mushroom",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-40bbc5c50388",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Tomato",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-59a9d4c8b515",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Jalapeño",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-77f77d33e41e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Pickle",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-8fae494e34d7",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb1-7554-a61e-e0b8ad23707f",
+       "selectionType": "multi"
+      }
+     ]
+    },
+    {
+     "name": "Classic Pepperoni — Medium",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cf0-7554-a65b-9b2c2df9e6f2",
+     "sortOrder": 14,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 150000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Classic Pepperoni — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9cf3-7554-a65e-2d27704f84f0",
+     "sortOrder": 15,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 200000,
+     "modifierGroups": []
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0e339-9236-755a-92d9-a85f3f5a056e",
+   "name": "Delivery Charges",
+   "displayOrder": 7,
+   "items": [
+    {
+     "name": "Delivery Charge (Rs 200)",
+     "imageUrl": null,
+     "posItemId": "01a0e339-93a6-755a-9369-d18ce711b89a",
+     "sortOrder": 46,
+     "taxRateBps": 0,
+     "description": null,
+     "basePriceCents": 20000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Delivery Charge (Rs 250)",
+     "imageUrl": null,
+     "posItemId": "01a0e339-93a7-755a-9369-ec6327453699",
+     "sortOrder": 47,
+     "taxRateBps": 0,
+     "description": null,
+     "basePriceCents": 25000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Delivery Charge (Rs 500)",
+     "imageUrl": null,
+     "posItemId": "c1395187-84b6-5ec7-9d31-0012a9d42f8e",
+     "sortOrder": 51,
+     "taxRateBps": 0,
+     "description": null,
+     "basePriceCents": 50000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Delivery Charge (Rs 400)",
+     "imageUrl": null,
+     "posItemId": "ba0442a2-abe5-5924-9c0d-0e78c2b91bef",
+     "sortOrder": 52,
+     "taxRateBps": 0,
+     "description": null,
+     "basePriceCents": 40000,
+     "modifierGroups": []
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b87-7554-a5f7-15d6b9d56057",
+   "name": "Fries & Sides",
+   "displayOrder": 7,
+   "items": [
+    {
+     "name": "Fries — Regular",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d0e-7554-a67a-f050b1ee9f45",
+     "sortOrder": 25,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 30000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Fries — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d10-7554-a67c-da7832a3547b",
+     "sortOrder": 26,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 45000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Signature Masala Fries — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d12-7554-a67e-c706eab5c9d4",
+     "sortOrder": 27,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 48000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Signature Mayo Masala Fries — Large",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d13-7554-a680-bb3cb1635ca8",
+     "sortOrder": 28,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 55000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Signature Loaded Fries",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d15-7554-a682-c6a7c794882a",
+     "sortOrder": 29,
+     "taxRateBps": 1500,
+     "description": "Pick up only.",
+     "basePriceCents": 70000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Nuggets",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d18-7554-a684-e95c10757562",
+     "sortOrder": 30,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 67000,
+     "modifierGroups": [
+      {
+       "name": "Choose your dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-bdb268e31b1a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-d223f04a592e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-ed95e6898746",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-00a6ef414670",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-1952f494b55f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-37c8f75637aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-4d5651bbd68d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-60ef2e7564c8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-7e8637124aa2",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb2-7554-a61f-a0ef7da18437",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Baked Wings",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1a-7554-a687-8fbaef596051",
+     "sortOrder": 31,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 70000,
+     "modifierGroups": [
+      {
+       "name": "Choose your dip",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Signature Orange Dip",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a0ed81-9cb2-7554-a61f-bdb268e31b1a",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Sriracha",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-d223f04a592e",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Ranch",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a0ed81-9cb3-7554-a61f-ed95e6898746",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cheese",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-00a6ef414670",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Honey Mustard",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-1952f494b55f",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "BBQ Sauce",
+         "isDefault": false,
+         "sortOrder": 5,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-37c8f75637aa",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Buffalo Ranch",
+         "isDefault": false,
+         "sortOrder": 6,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-4d5651bbd68d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Cocktail",
+         "isDefault": false,
+         "sortOrder": 7,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-60ef2e7564c8",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Garlic Mayo",
+         "isDefault": false,
+         "sortOrder": 8,
+         "posModifierId": "01a0ed81-9cb3-7554-a620-7e8637124aa2",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a0ed81-9cb2-7554-a61f-a0ef7da18437",
+       "selectionType": "single"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b87-7554-a5f7-2ce14333ce91",
+   "name": "Dips",
+   "displayOrder": 7,
+   "items": [
+    {
+     "name": "Signature Orange Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1d-7554-a68a-37f931787e71",
+     "sortOrder": 34,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Sriracha Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1e-7554-a68a-645bf84962ef",
+     "sortOrder": 35,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Ranch Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1e-7554-a68a-943373457a74",
+     "sortOrder": 36,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Cheese Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1e-7554-a68a-c60444fbbd23",
+     "sortOrder": 37,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Honey Mustard Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1f-7554-a68a-f2d555b0de26",
+     "sortOrder": 38,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "BBQ Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1f-7554-a68b-272193052c79",
+     "sortOrder": 39,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Buffalo Ranch Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1f-7554-a68b-53eb4b22a085",
+     "sortOrder": 40,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Cocktail Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d1f-7554-a68b-851996cccd14",
+     "sortOrder": 41,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    },
+    {
+     "name": "Garlic Mayo Dip",
+     "imageUrl": null,
+     "posItemId": "01a0ed81-9d20-7554-a68b-b71c7f31d146",
+     "sortOrder": 42,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 10000,
+     "modifierGroups": []
+    }
+   ]
+  },
+  {
+   "posCategoryId": "01a0ed81-9b88-7554-a5f7-5c2ff1e7d9da",
+   "name": "Drinks",
+   "displayOrder": 7,
+   "items": [
+    {
+     "name": "Soft Drink — 345 ml",
+     "imageUrl": null,
+     "posItemId": "01a1783b-b767-7cc0-ad75-8c9d52a0447e",
+     "sortOrder": 32,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 12000,
+     "modifierGroups": [
+      {
+       "name": "Choose a flavour · 345 ml",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863a-722e-b67f-d787a2ddee0d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863a-722e-b67f-eae63c343937",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863a-722e-b680-009b79ba4569",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863b-722e-b680-19566b8dc3a4",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863b-722e-b680-30eccd07979e",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a16cee-8635-722e-b67f-b8f2a67c7b28",
+       "selectionType": "single"
+      }
+     ]
+    },
+    {
+     "name": "Soft Drink — 1 litre",
+     "imageUrl": null,
+     "posItemId": "01a1783b-b769-7cc0-ad76-10dfa7ba78d6",
+     "sortOrder": 33,
+     "taxRateBps": 1500,
+     "description": null,
+     "basePriceCents": 25000,
+     "modifierGroups": [
+      {
+       "name": "Choose a flavour · 1 litre",
+       "maxSelect": 1,
+       "minSelect": 1,
+       "modifiers": [
+        {
+         "name": "Cola",
+         "isDefault": false,
+         "sortOrder": 0,
+         "posModifierId": "01a16cee-863b-722e-b680-62db80347cb9",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Diet cola",
+         "isDefault": false,
+         "sortOrder": 1,
+         "posModifierId": "01a16cee-863b-722e-b680-7fa5d14a951d",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Lemon-lime",
+         "isDefault": false,
+         "sortOrder": 2,
+         "posModifierId": "01a16cee-863b-722e-b680-9352cdecc6f7",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Orange",
+         "isDefault": false,
+         "sortOrder": 3,
+         "posModifierId": "01a16cee-863c-722e-b680-ab901ee0577b",
+         "priceDeltaCents": 0
+        },
+        {
+         "name": "Citrus",
+         "isDefault": false,
+         "sortOrder": 4,
+         "posModifierId": "01a16cee-863c-722e-b680-c21663aea370",
+         "priceDeltaCents": 0
+        }
+       ],
+       "sortOrder": 0,
+       "isRequired": true,
+       "posGroupId": "01a16cee-863b-722e-b680-4a3deda4b089",
+       "selectionType": "single"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

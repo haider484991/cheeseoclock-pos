@@ -164,9 +164,11 @@ describe('with no settings block the site reads exactly as v0.7.26', () => {
         });
       }),
     ).toEqual(golden.seo.areaPages);
-    expect(sitemap().map((e) => ({ ...e, lastModified: undefined }))).toEqual(
-      golden.seo.sitemap.map((e) => ({ ...e, lastModified: undefined })),
-    );
+    // 6 Dec 2026 (launch decision D10): the app's account deletion page joins the sitemap, last.
+    expect(sitemap().map((e) => ({ ...e, lastModified: undefined }))).toEqual([
+      ...golden.seo.sitemap.map((e) => ({ ...e, lastModified: undefined })),
+      { url: 'https://www.cheeseoclock.net/delete-account', changeFrequency: 'yearly', priority: 0.3, lastModified: undefined },
+    ]);
     // The Menu node, delivery charges left out (the made-up menu the golden copy was taken with).
     const item = (posItemId: string, name: string, cents: number, description: string | null = null) => ({
       posItemId,
@@ -208,6 +210,8 @@ describe('with no settings block the site reads exactly as v0.7.26', () => {
       '/burger-delivery-dha-karachi',
       '/late-night-food-delivery-dha',
       ...DELIVERY_AREAS.map((a) => `/delivery/${a.slug}`),
+      // 6 Dec 2026 (launch decision D10): the app's account deletion page. Invite links (/r/<code>) are never listed.
+      '/delete-account',
     ]);
   });
 

@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import { sweepComments } from '@/lib/comment-replies';
 import { getShopFacts } from '@/lib/site-facts';
+import { appLoginMessage } from '@/lib/rewards/whatsapp-login';
 import { getStoreStatus } from '@/lib/store-status';
 import { botFor, handleBotMessage } from '@/lib/whatsapp-bot-run';
 import { orderInProcess } from '@/lib/whatsapp-order';
@@ -63,6 +64,10 @@ export async function POST(req: Request): Promise<Response> {
     // Staff first: a reply they sent in the same call holds the bot back.
     for (const m of call.staff) await recordStaffMessage(m);
     for (const m of call.inbound) {
+      // The rewards app's WhatsApp sign-in ("CHEESE 4821" to the shop's number) first: sign-in traffic is dealt with
+      // there and never reaches the inbox, the bot or the auto-reply; nothing is sent. Any other message, and every
+      // message while the rewards app is not set up, goes on below as before (lib/rewards/whatsapp-login).
+      if (await appLoginMessage(m)) continue;
       const fresh = await recordInbound(m);
       const now = new Date();
       if (!fresh || !answersKind(m.kind) || now.getTime() - m.at.getTime() > ANSWER_WITHIN_MS) continue;

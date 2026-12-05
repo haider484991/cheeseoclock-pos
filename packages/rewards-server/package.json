@@ -1,0 +1,22 @@
+{
+  "name": "@cheeseoclock/rewards-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The rewards app's API handlers, jobs and migrations, framework-free (the website wires them in apps/web/src/lib/rewards). Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cheeseoclock/rewards-shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}

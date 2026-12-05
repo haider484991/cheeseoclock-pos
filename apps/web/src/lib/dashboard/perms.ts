@@ -7,7 +7,7 @@ import type { DashUser } from './session';
  *    managers (order.history, shift.close, COST_CAPABILITY);
  *  - sales reports, past shifts, cash in/out history: report.view — the
  *    owner, or a manager the owner ticked;
- *  - profit, the drawer log: the owner alone.
+ *  - profit, the drawer log, the app's rewards: the owner alone.
  * The pages and their data both ask these; a refused section is never
  * fetched, not just hidden.
  */
@@ -21,6 +21,14 @@ export function seesProfit(u: DashUser): boolean {
 }
 
 export function seesDrawerLog(u: DashUser): boolean {
+  return u.role === 'owner';
+}
+
+/**
+ * The app's rewards (launch decision D8): the owner alone. A manager is not
+ * offered the section at all, and its pages and API refuse them too.
+ */
+export function seesRewards(u: Pick<DashUser, 'role'>): boolean {
   return u.role === 'owner';
 }
 

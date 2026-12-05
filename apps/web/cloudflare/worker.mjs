@@ -6,6 +6,8 @@
 // The database is reached through Hyperdrive: Supabase's certificate is from Supabase's own root CA, which a Worker's
 // TLS will not accept, and Hyperdrive encrypts on to Supabase. The address it gives is the website's DATABASE_URL.
 // The till's cloud copies go in the R2 bucket bound as TILL_BACKUPS (lib/backup-objects.ts finds it on globalThis).
+// The cron (wrangler triggers, 21:00 UTC = 02:00 in Karachi) runs the rewards app's nightly job through the same scope,
+// marked `cron: true`: /api/app/internal/nightly answers 404 to anything else.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import handler from './.open-next/worker.js';
 
@@ -46,5 +48,29 @@ export default {
     if (forCdn) out.headers.set('cache-control', forBrowser(cacheControl));
     if (unindexed) out.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return out;
+  },
+
+  /**
+   * The rewards app's nightly job (lib/rewards/nightly.ts): the same request scope as fetch (this run's own database
+   * pool, the waitUntil bridge, Hyperdrive and the bucket), marked as the cron's, around a POST to the internal route.
+   * Never throws: a failure is logged and the next tick tries again.
+   */
+  async scheduled(controller, env, ctx) {
+    try {
+      if (env.HYPERDRIVE) process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
+      if (env.TILL_BACKUPS) globalThis[Symbol.for('site.backups-bucket')] = env.TILL_BACKUPS;
+      const store = { pools: new Map(), vercel: { waitUntil: (promise) => ctx.waitUntil(promise) }, cron: true };
+      const request = new Request(`https://${SITE_HOST}/api/app/internal/nightly`, { method: 'POST' });
+      const run = scope
+        .run(store, () => handler.fetch(request, env, ctx))
+        .then(async (response) => {
+          if (!response.ok) console.error(`rewards nightly (${controller.cron}) answered ${response.status}`);
+          await response.body?.cancel();
+        })
+        .catch((e) => console.error('rewards nightly failed:', e instanceof Error ? e.name : 'error'));
+      ctx.waitUntil(run);
+    } catch (e) {
+      console.error('scheduled handler failed:', e instanceof Error ? e.name : 'error');
+    }
   },
 };

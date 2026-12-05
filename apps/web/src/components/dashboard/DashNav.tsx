@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentType, SVGProps } from 'react';
 import {
+  IconGift,
   IconLive,
   IconMenu,
   IconMoney,
@@ -28,6 +29,7 @@ export type NavKey =
   | 'money'
   | 'stock'
   | 'menu'
+  | 'rewards'
   | 'account'
   | 'more';
 
@@ -45,6 +47,7 @@ const ITEMS: Record<NavKey, Item> = {
   money: { key: 'money', href: '/dashboard/money', label: 'Shifts & cash', Icon: IconMoney },
   stock: { key: 'stock', href: '/dashboard/stock', label: 'Stock', Icon: IconStock },
   menu: { key: 'menu', href: '/dashboard/menu', label: 'Menu', Icon: IconMenu },
+  rewards: { key: 'rewards', href: '/dashboard/rewards', label: 'Rewards', Icon: IconGift },
   account: { key: 'account', href: '/dashboard/account', label: 'Account', Icon: IconUser },
   more: { key: 'more', href: '/dashboard/more', label: 'More', Icon: IconMore },
 };
@@ -55,12 +58,17 @@ function activeKey(path: string): NavKey {
   return (Object.keys(ITEMS) as NavKey[]).includes(seg as NavKey) ? (seg as NavKey) : 'live';
 }
 
-export function DashNav({ reports, variant }: { reports: boolean; variant: 'side' | 'bottom' }) {
+export function DashNav({ reports, rewards = false, variant }: { reports: boolean; rewards?: boolean; variant: 'side' | 'bottom' }) {
   const path = usePathname() ?? '/dashboard';
   const current = activeKey(path);
-  const side: NavKey[] = reports
-    ? ['live', 'orders', 'reports', 'money', 'stock', 'menu', 'account']
-    : ['live', 'orders', 'money', 'stock', 'menu', 'account'];
+  // Rewards: the owner alone (perms seesRewards); on a phone it is in More.
+  const side: NavKey[] = [
+    ...(reports
+      ? (['live', 'orders', 'reports', 'money', 'stock', 'menu'] as const)
+      : (['live', 'orders', 'money', 'stock', 'menu'] as const)),
+    ...(rewards ? (['rewards'] as const) : []),
+    'account',
+  ];
   const bottom: NavKey[] = reports
     ? ['live', 'orders', 'reports', 'money', 'more']
     : ['live', 'orders', 'money', 'stock', 'more'];

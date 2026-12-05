@@ -41,8 +41,17 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = resolve(WEB, '../..');
 const OUT = join(tmpdir(), 'coc-cloudflare');
 const OUT_WEB = join(OUT, 'apps', 'web');
-// The packages the website imports (by name, or by path from src/lib).
-const PACKAGES = ['shared-types', 'shared-schemas', 'pos-domain', 'fbr-core', 'printer-core', 'sync-core'];
+// The packages the website imports (by name, or by path from src/lib). rewards-shared and rewards-server: the rewards
+// app's server (lib/rewards), synced from its own repository.
+const PACKAGES = ['shared-types', 'shared-schemas', 'pos-domain', 'fbr-core', 'printer-core', 'sync-core', 'rewards-shared', 'rewards-server'];
+// next.config.mjs's transpilePackages line, exactly: the copy's postgres setting goes right after it. Checked before
+// anything is copied, and swap() stops the build if it is missing, so postgres.js is never left to Next's bundler.
+const TRANSPILE_LINE = "  transpilePackages: ['@cheeseoclock/shared-types', '@cheeseoclock/rewards-shared', '@cheeseoclock/rewards-server'],\n";
+const POSTGRES_EXTERNAL = "  experimental: { serverComponentsExternalPackages: ['postgres'] },\n";
+if (!readFileSync(join(WEB, 'next.config.mjs'), 'utf8').replace(/\r\n/g, '\n').includes(TRANSPILE_LINE)) {
+  console.error(`next.config.mjs: the transpilePackages line changed; update TRANSPILE_LINE in this script to match:\n${TRANSPILE_LINE}`);
+  process.exit(1);
+}
 const SKIP = new Set(['node_modules', '.next', '.open-next', '.wrangler', '.turbo', 'tsconfig.tsbuildinfo', 'dist', '.vercel', '.dev.vars']);
 
 const run = (cmd, cwd, env = {}) => {
@@ -94,11 +103,10 @@ run('pnpm install --no-frozen-lockfile', OUT);
 cpSync(join(WEB, 'cloudflare', 'worker.mjs'), join(OUT_WEB, 'cf-worker.mjs'));
 cpSync(join(WEB, 'cloudflare', 'open-next.config.ts'), join(OUT_WEB, 'open-next.config.ts'));
 cpSync(join(WEB, 'cloudflare', `wrangler.${target}.jsonc`), join(OUT_WEB, 'wrangler.jsonc'));
-swap(
-  join(OUT_WEB, 'next.config.mjs'),
-  "  transpilePackages: ['@cheeseoclock/shared-types'],\n",
-  "  transpilePackages: ['@cheeseoclock/shared-types'],\n  experimental: { serverComponentsExternalPackages: ['postgres'] },\n",
-);
+swap(join(OUT_WEB, 'next.config.mjs'), TRANSPILE_LINE, TRANSPILE_LINE + POSTGRES_EXTERNAL);
+if (!readFileSync(join(OUT_WEB, 'next.config.mjs'), 'utf8').includes('serverComponentsExternalPackages')) {
+  throw new Error('next.config.mjs in the build copy: postgres is not left to OpenNext (serverComponentsExternalPackages missing)');
+}
 swap(join(OUT_WEB, 'tsconfig.json'), '"exclude": ["node_modules", "cloudflare"]', '"exclude": ["node_modules", "cloudflare", "**/*.test.ts", "**/*.test.tsx"]');
 const ogStep = join(OUT, 'node_modules/@opennextjs/cloudflare/dist/cli/build/patches/ast/patch-vercel-og-library.js');
 const ogText = readFileSync(ogStep, 'utf8');

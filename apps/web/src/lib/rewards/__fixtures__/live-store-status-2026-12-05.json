@@ -1,0 +1,22 @@
+{
+ "source": "GET https://www.cheeseoclock.net/api/store-status, 2026-12-05 (public)",
+ "status": {
+  "acceptingOrders": true,
+  "pickupAvailable": true,
+  "pickupDiscountPercent": 10,
+  "deliveryDiscountPercent": 10,
+  "pickupCategoryPercents": [
+   {
+    "categoryId": "01a0ed81-9b87-7554-a5f6-e6da9acaed1c",
+    "percent": 20
+   }
+  ],
+  "deliveryCategoryPercents": [
+   {
+    "categoryId": "01a0ed81-9b87-7554-a5f6-e6da9acaed1c",
+    "percent": 20
+   }
+  ],
+  "closedNotice": null
+ }
+}

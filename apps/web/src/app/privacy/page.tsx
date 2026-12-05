@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
+import { CALL_ONLY_LINE } from '@/lib/app-facts';
 import { BUSINESS } from '@/lib/business';
 import { orderLine, orderWhatsappUrl } from '@/lib/shop-facts';
 import { getShopFacts, requireStoredFacts } from '@/lib/site-facts';
@@ -10,6 +11,9 @@ import { getShopFacts, requireStoredFacts } from '@/lib/site-facts';
  * collects and why, the Meta Pixel and Google Analytics (Vercel Analytics until 27 Oct 2026), and how to have it deleted (#delete, also the data deletion
  * instructions for the shop's Meta app). Built once like /_not-found: the header and footer read the shop's details.
  * Not in the sitemap, so the routes golden is unchanged.
+ *
+ * 6 Dec 2026 (launch decision D10): #app covers the shop's Android app — the WhatsApp sign-in message, what it
+ * keeps and where, and deleting the account (/delete-account has the steps). The operator named above is unchanged.
  */
 export const dynamic = 'force-static';
 
@@ -19,7 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-const UPDATED = '27 October 2026';
+const UPDATED = '6 December 2026';
 
 export default async function PrivacyPage() {
   await requireStoredFacts();
@@ -35,8 +39,9 @@ export default async function PrivacyPage() {
         <p>
           {name} makes and delivers food in DHA and Clifton, Karachi, and is run by {BUSINESS.legalName}. This page says
           what we collect when you use{' '}
-          <Link href="/" className="text-cheese underline underline-offset-4">cheeseoclock.net</Link> or order from us, why,
-          and how to have it deleted. We don’t sell your details to anyone.
+          <Link href="/" className="text-cheese underline underline-offset-4">cheeseoclock.net</Link> or{' '}
+          <a href="#app" className="text-cheese underline underline-offset-4">our app</a>, or order from us, why, and how to
+          have it deleted. We don’t sell your details to anyone.
         </p>
 
         <h2>What we collect</h2>
@@ -123,11 +128,57 @@ export default async function PrivacyPage() {
             {line.display}
           </a>{' '}
           with the number you ordered from. We’ll delete it within 30 days, except what the law makes us keep for tax.
-          Details saved on your phone you can delete yourself with “Forget saved details” at checkout.
+          Details saved on your phone you can delete yourself with “Forget saved details” at checkout. For the app, see{' '}
+          <Link href="/delete-account" className="text-cheese underline underline-offset-4">Delete your app account</Link>.
+        </p>
+
+        <h2 id="app">The {name} app</h2>
+        <p>This part is about our Android app.</p>
+        <ul>
+          <li>
+            <strong className="text-cream">Signing in:</strong> you send a WhatsApp message like “CHEESE 1234” from your own
+            WhatsApp to {line.display}. WhatsApp (Meta) delivers it to us, and we read your number and WhatsApp name from it.
+            We keep only a scrambled (hashed) copy of the code, not the message, and we send no reply. A code works for 5
+            minutes. Once you are signed in, the app stays signed in for 90 days.
+          </li>
+          <li>
+            <strong className="text-cream">What we keep:</strong> your number and name, the addresses you save, your app
+            orders, your Cheese Cash history, and the friends you invite or who invited you. We also keep a scrambled
+            (hashed) id of the app on your phone and of your internet address, to limit sign-in tries and to give each
+            welcome gift only once.
+          </li>
+          <li>
+            <strong className="text-cream">On your phone:</strong> the app keeps its sign-in key in Android’s secure storage,
+            its own install id, and your language and light or dark choice.
+          </li>
+          <li>
+            <strong className="text-cream">Your app orders</strong> go to the shop’s till like a website order: our staff and
+            riders see your name, number and address.
+          </li>
+          <li>
+            <strong className="text-cream">Where it is kept:</strong> with Cloudflare, which runs the website and the app’s
+            server, and Supabase in Singapore, which holds the database.
+          </li>
+          <li>
+            <strong className="text-cream">No ads, analytics or location:</strong> the app shows no ads, has no analytics or
+            tracking, and never asks where you are.
+          </li>
+        </ul>
+        <p>
+          To delete your account, open the app and go to Account, then Delete account. Your number, name, invite code,
+          saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep your order
+          records, with the name, number and address on them, for the shop’s sales and tax records; your Cheese Cash
+          history, with no number or name on it; and a scrambled copy of your number, so a welcome gift is only ever given
+          once. No app? Call us on{' '}
+          <a href={CALL_ONLY_LINE.tel} className="text-cheese underline underline-offset-4">{CALL_ONLY_LINE.display}</a> or
+          email{' '}
+          <a href={`mailto:${BUSINESS.email}`} className="text-cheese underline underline-offset-4">{BUSINESS.email}</a>. The
+          steps are on{' '}
+          <Link href="/delete-account" className="text-cheese underline underline-offset-4">Delete your app account</Link>.
         </p>
 
         <h2>Children</h2>
-        <p>The site isn’t meant for children under 13, and we don’t knowingly collect their details.</p>
+        <p>The site and the app aren’t meant for children under 13, and we don’t knowingly collect their details.</p>
 
         <h2>Changes</h2>
         <p>If this policy changes, this page will say so and show the new date at the top.</p>

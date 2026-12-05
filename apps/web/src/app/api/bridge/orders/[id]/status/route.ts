@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { sql } from '@/lib/db';
 import { isBridgeAuthorized, unauthorized } from '@/lib/bridge-auth';
+import { rewardsOnTillStatus } from '@/lib/rewards/status-hook';
 import { tellWhatsappCustomer } from '@/lib/whatsapp-updates';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +52,9 @@ export async function POST(
     }
     // A WhatsApp customer hears of it (lib/whatsapp-updates: each status once; never fails the till's push).
     await tellWhatsappCustomer(params.id, parsed.data.status);
+    // The rewards app settles an app order's Cheese Cash on delivered / cancelled (lib/rewards/status-hook: never
+    // throws, never changes this answer).
+    await rewardsOnTillStatus(params.id, parsed.data.status);
     return Response.json({ ok: true, data: { updated: true } });
   } catch (e) {
     console.error('POST /api/bridge/orders/[id]/status failed', e);

@@ -362,7 +362,12 @@ describe('the shop’s details are never typed by hand in the website’s source
     ['components/Logo.tsx', 'Cheese O&rsquo;Clock'],
     ['app/opengraph-image.tsx', '"Cheese O\'Clock — Pizza & Burger Delivery in DHA Karachi"'],
     ['app/delivery/[area]/opengraph-image.tsx', '"Cheese O\'Clock delivery area"'],
+    // The Android app's package id (Play's address for the app, and Android's App Links file), not the name in words.
+    ['lib/app-facts.ts', "'net.cheeseoclock.app'"],
   ];
+  // The second number, CALL ONLY (owner, 30 Sep 2026: never a WhatsApp line). It is not one of the owner's lines on
+  // the till, so the app's account deletion pages name it here, as a tel: link only (6 Dec 2026, launch decision D10).
+  const NUMBER_ALLOWED: Array<[string, string]> = [['lib/app-facts.ts', "{ display: '0331 2188295', tel: 'tel:+923312188295' }"]];
 
   it('no opening hour: the owner’s hours are tokens ({hours}, {opens}, {closes}, {hoursLine})', () => {
     expect(offending(typesAnHour, HOURS_ALLOWED), 'an hour typed by hand — use an hours token (lib/delivery-facts fillFees)').toEqual([]);
@@ -377,7 +382,8 @@ describe('the shop’s details are never typed by hand in the website’s source
   });
 
   it('no phone or WhatsApp number: the owner’s lines (lib/shop-facts)', () => {
-    expect(offending(typesANumber, []), 'a number typed by hand').toEqual([]);
+    expect(offending(typesANumber, NUMBER_ALLOWED), 'a number typed by hand').toEqual([]);
+    keepsTheListHonest(NUMBER_ALLOWED);
   });
 
   it('no tax rate: the food’s one rate from the published menu ({tax} / {Tax}; lib/tax-words DEFAULT_TAX_BPS is the one fallback)', () => {

@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // shared-types ships raw .ts — let Next transpile it from the workspace.
-  transpilePackages: ['@cheeseoclock/shared-types'],
+  // shared-types and the rewards app's two packages ship raw .ts — let Next transpile them from the workspace.
+  // scripts/build-cloudflare.mjs finds this exact line to add the Cloudflare build's postgres setting after it:
+  // change both together (the build stops if the line is not found).
+  transpilePackages: ['@cheeseoclock/shared-types', '@cheeseoclock/rewards-shared', '@cheeseoclock/rewards-server'],
   // Menu images arrive as data URLs from the POS publish — no remote loader needed.
   images: { unoptimized: true },
   // Whether this build could read the database (lib/deploy-refresh.ts): a build without it renders

@@ -1,0 +1,413 @@
+import type { RewardSettings } from '@cheeseoclock/rewards-shared';
+import { money } from './format';
+
+/**
+ * The Rewards settings form's words and numbers (dashboard /dashboard/rewards/settings), with no React and no
+ * server code, so the form (a client component), the history page and the tests share them.
+ *
+ * Every setting of the rewards app's settings schema (packages/rewards-shared settings.ts) is one field here, in
+ * plain words with its unit: rupees (the settings keep paisa), percent (they keep basis points, 500 = 5%), days,
+ * orders, minutes. Text is turned into whole paisa and whole basis points with string arithmetic, never a float.
+ * Only plain data crosses to the rewards server (it checks the whole object with its own schema).
+ *
+ * Some parts are shown but locked (launch decisions D2 and D4): Spin & Win, until a lawyer has checked it; spending
+ * Cheese Cash on an order, until a till release can put it on the bill; and the welcome gift, Refer & Earn and the
+ * sorry credit, whose credit is only any use once it can be spent. A locked switch that is somehow on can still be
+ * turned off.
+ */
+
+export type FieldKind = 'switch' | 'percent' | 'rupees' | 'days' | 'count' | 'minutes' | 'date' | 'dayList';
+
+export type SettingKey = keyof RewardSettings;
+/** A setting's place: its top-level key, then the keys inside a group ("levelCashbackBps", "gouda"). */
+export type SettingPath = readonly [SettingKey, ...string[]];
+
+export interface SettingField {
+  path: SettingPath;
+  label: string;
+  kind: FieldKind;
+  /** A few words under the field: what it counts, or "of the food". */
+  help?: string;
+}
+
+export interface SettingGroup {
+  id: string;
+  title: string;
+  /** Why the group can't be changed here (shown, and every field disabled). */
+  locked?: string;
+  fields: SettingField[];
+}
+
+export const SPIN_LOCKED = 'Spin & Win stays off until a lawyer has checked it.';
+export const SPEND_LOCKED = 'Needs a till update that can put Cheese Cash on the bill.';
+/** The switches whose credit is only any use on an order (D2: the rewards server refuses them too while spending is off). */
+export const CREDIT_LOCKED = 'Gives credit for orders, so it waits for the same till update as spending.';
+
+/** Switches that stay off here: the reason shown beside each. */
+export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
+  spendEnabled: SPEND_LOCKED,
+  spinEnabled: SPIN_LOCKED,
+  welcomeEnabled: CREDIT_LOCKED,
+  referEnabled: CREDIT_LOCKED,
+  lateApologyEnabled: CREDIT_LOCKED,
+};
+
+export const SETTING_GROUPS: readonly SettingGroup[] = [
+  {
+    id: 'switches',
+    title: 'Switches',
+    fields: [
+      {
+        path: ['rewardsEnabled'],
+        label: 'Rewards',
+        kind: 'switch',
+        help: 'The main switch. Off: nobody earns anything. On: customers collect Cheese Cash, and spend it after the till update.',
+      },
+      { path: ['welcomeEnabled'], label: 'Welcome gift', kind: 'switch' },
+      { path: ['referEnabled'], label: 'Refer & Earn', kind: 'switch' },
+      { path: ['levelsEnabled'], label: 'Levels (Gouda and Parmesan)', kind: 'switch' },
+      { path: ['lateApologyEnabled'], label: 'Sorry credit for a late delivery', kind: 'switch' },
+      { path: ['spendEnabled'], label: 'Spend Cheese Cash on an order', kind: 'switch' },
+      { path: ['spinEnabled'], label: 'Spin & Win', kind: 'switch' },
+    ],
+  },
+  {
+    id: 'cashback',
+    title: 'Cashback',
+    fields: [
+      { path: ['baseCashbackBps'], label: 'Cashback on regular food', kind: 'percent', help: 'of the food, while levels are off' },
+      { path: ['valueDealCashbackBps'], label: 'Cashback on Value Deals', kind: 'percent', help: 'of the food' },
+      { path: ['b1g1CashbackBps'], label: 'Cashback on Buy 1 Get 1', kind: 'percent', help: 'of the food' },
+      { path: ['levelCashbackBps', 'cheddar'], label: 'Cheddar level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['levelCashbackBps', 'gouda'], label: 'Gouda level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['levelCashbackBps', 'parmesan'], label: 'Parmesan level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['earnedExpiryDays'], label: 'Cheese Cash ends after no order for', kind: 'days' },
+      { path: ['expiryReminderDays'], label: 'Reminders before it ends', kind: 'dayList', help: 'days before, like 14, 3' },
+    ],
+  },
+  {
+    id: 'spending',
+    title: 'Spending Cheese Cash',
+    fields: [
+      { path: ['spendMinEligibleCents'], label: 'Smallest order to spend it on', kind: 'rupees', help: 'food on the order' },
+      { path: ['spendCapBps'], label: 'Most Cheese Cash on one order', kind: 'percent', help: 'of the food' },
+    ],
+  },
+  {
+    id: 'welcome',
+    title: 'Welcome gift',
+    fields: [
+      { path: ['launchDate'], label: 'Launch day', kind: 'date' },
+      { path: ['welcomeOpenDays'], label: 'Open to everyone after launch for', kind: 'days', help: 'then only through a friend’s link' },
+      { path: ['welcomeCreditCents'], label: 'Welcome gift', kind: 'rupees' },
+      { path: ['welcomeQualifyingFoodCents'], label: 'First order needs food of at least', kind: 'rupees' },
+      { path: ['welcomeMinFoodCents'], label: 'Order that spends it needs food of at least', kind: 'rupees' },
+      { path: ['welcomeValidDays'], label: 'Welcome gift lasts', kind: 'days' },
+    ],
+  },
+  {
+    id: 'refer',
+    title: 'Refer & Earn',
+    fields: [
+      { path: ['referralInviterCents'], label: 'Inviter gets, after the friend’s first order', kind: 'rupees' },
+      { path: ['referralHoldDays'], label: 'Held after that order for', kind: 'days' },
+      { path: ['referralShareBps', 'regular'], label: 'Inviter’s share of the friend’s regular food', kind: 'percent' },
+      { path: ['referralShareBps', 'value'], label: 'Inviter’s share of the friend’s Value Deals', kind: 'percent' },
+      { path: ['referralShareBps', 'b1g1'], label: 'Inviter’s share of the friend’s Buy 1 Get 1', kind: 'percent' },
+      { path: ['referralShareDays'], label: 'Share lasts', kind: 'days' },
+      { path: ['referralMonthlyCapCents'], label: 'Most one inviter earns in a month', kind: 'rupees' },
+      { path: ['referralClaimDays'], label: 'Friend must order within', kind: 'days' },
+      { path: ['referralBurstInvites'], label: 'Hold invites for you from this many in 24 hours', kind: 'count' },
+    ],
+  },
+  {
+    id: 'levels',
+    title: 'Levels',
+    fields: [
+      { path: ['levelThresholds', 'gouda'], label: 'Orders for Gouda', kind: 'count' },
+      { path: ['levelThresholds', 'parmesan'], label: 'Orders for Parmesan', kind: 'count' },
+      { path: ['levelWindowDays'], label: 'Orders counted over the last', kind: 'days' },
+    ],
+  },
+  {
+    id: 'guard',
+    title: 'Profit Guard and budget',
+    fields: [
+      { path: ['marginFloorBps'], label: 'Lowest margin an order keeps', kind: 'percent', help: 'rewards are trimmed to keep it' },
+      { path: ['defaultFoodCostBps'], label: 'Food cost of an item without one', kind: 'percent', help: 'of its price' },
+      { path: ['budgetBps', 'cashback'], label: 'Monthly budget: cashback', kind: 'percent', help: 'of the month’s app food sales' },
+      { path: ['budgetBps', 'welcome'], label: 'Monthly budget: welcome gifts', kind: 'percent', help: 'of the month’s app food sales' },
+      { path: ['budgetBps', 'referral'], label: 'Monthly budget: Refer & Earn', kind: 'percent', help: 'of the month’s app food sales' },
+      { path: ['budgetBps', 'spin'], label: 'Monthly budget: Spin & Win', kind: 'percent', help: 'of the month’s app food sales' },
+      { path: ['liabilityAlertBps'], label: 'Warn when Cheese Cash held is over', kind: 'percent', help: 'of last month’s app food sales' },
+    ],
+  },
+  {
+    id: 'late',
+    title: 'Late deliveries',
+    fields: [
+      { path: ['lateApologyCents'], label: 'Sorry credit', kind: 'rupees' },
+      { path: ['lateApologyMinutes'], label: 'Late when this long past the promised time', kind: 'minutes' },
+    ],
+  },
+  {
+    id: 'spin',
+    title: 'Spin & Win',
+    locked: SPIN_LOCKED,
+    fields: [
+      { path: ['spinOddsBps', 'free_dip'], label: 'Chance of a free dip', kind: 'percent' },
+      { path: ['spinOddsBps', 'off_150'], label: 'Chance of money off', kind: 'percent' },
+      { path: ['spinOddsBps', 'free_fries'], label: 'Chance of free fries', kind: 'percent' },
+      { path: ['spinPrizeValueCents', 'free_dip'], label: 'A free dip is worth', kind: 'rupees' },
+      { path: ['spinPrizeValueCents', 'off_150'], label: 'Money off is worth', kind: 'rupees' },
+      { path: ['spinPrizeValueCents', 'free_fries'], label: 'Free fries are worth', kind: 'rupees' },
+      { path: ['spinPool', 'lunch', 'free_dip'], label: 'Lunch: free dips', kind: 'count' },
+      { path: ['spinPool', 'lunch', 'off_150'], label: 'Lunch: money-off prizes', kind: 'count' },
+      { path: ['spinPool', 'lunch', 'free_fries'], label: 'Lunch: free fries', kind: 'count' },
+      { path: ['spinPool', 'dinner', 'free_dip'], label: 'Dinner: free dips', kind: 'count' },
+      { path: ['spinPool', 'dinner', 'off_150'], label: 'Dinner: money-off prizes', kind: 'count' },
+      { path: ['spinPool', 'dinner', 'free_fries'], label: 'Dinner: free fries', kind: 'count' },
+      { path: ['spinStreakTarget'], label: 'Spins in a row for the streak prize', kind: 'count' },
+      { path: ['spinStreakRewardCents'], label: 'Streak prize', kind: 'rupees' },
+      { path: ['spinStreakRewardValidDays'], label: 'Streak prize lasts', kind: 'days' },
+      { path: ['spinBigPrizeCents'], label: 'A big prize is worth at least', kind: 'rupees' },
+      { path: ['spinBigPrizeCooldownDays'], label: 'One big prize per customer every', kind: 'days' },
+      { path: ['orderSpinCapBps'], label: 'Spin after an order: worth at most', kind: 'percent', help: 'of that order’s food' },
+      { path: ['orderSpinPrizeValidDays'], label: 'Spin-after-order prize lasts', kind: 'days' },
+    ],
+  },
+];
+
+export const ALL_FIELDS: readonly SettingField[] = SETTING_GROUPS.flatMap((g) => g.fields);
+
+/** Fields that can't be changed here: the Spin & Win group and the locked switches. */
+export function lockedReason(field: SettingField): string | null {
+  const group = SETTING_GROUPS.find((g) => g.fields.includes(field));
+  if (group?.locked) return group.locked;
+  return LOCKED_SWITCHES[field.path[0]] ?? null;
+}
+
+export const pathKey = (path: SettingPath): string => path.join('.');
+
+// ---------------------------------------------------------------------------
+// Reading and writing a setting by its place
+// ---------------------------------------------------------------------------
+
+type Plain = Record<string, unknown>;
+
+function isPlain(v: unknown): v is Plain {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** The value at `path` in a settings object (or a history row's value of its top-level key, with `from = 1`). */
+export function valueAt(root: unknown, path: readonly string[], from = 0): unknown {
+  let at: unknown = root;
+  for (let i = from; i < path.length; i += 1) {
+    if (!isPlain(at)) return undefined;
+    at = at[path[i]!];
+  }
+  return at;
+}
+
+/** A copy of `settings` with `value` at `path` (the groups along the way copied, never changed in place). */
+export function withValueAt(settings: RewardSettings, path: SettingPath, value: unknown): RewardSettings {
+  const put = (node: unknown, i: number): unknown => {
+    if (i === path.length) return value;
+    const base: Plain = isPlain(node) ? { ...node } : {};
+    base[path[i]!] = put(base[path[i]!], i + 1);
+    return base;
+  };
+  return put(settings, 0) as RewardSettings;
+}
+
+// ---------------------------------------------------------------------------
+// Text to whole numbers (no floats) and back
+// ---------------------------------------------------------------------------
+
+/** "1500", "1,500" or "1500.50", with or without a leading "Rs" → paisa (150050); null when it is not an amount. */
+export function rupeesToCents(text: string): number | null {
+  const t = text.replace(/^\s*rs\.?\s*/i, '').replace(/[,\s]/g, '');
+  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(t);
+  if (!m) return null;
+  const cents = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+/** Paisa as the form shows them: 25000 → "250", 25050 → "250.50". */
+export function centsToRupeesText(cents: number): string {
+  const whole = Math.trunc(cents / 100);
+  const paisa = Math.abs(cents % 100);
+  return paisa === 0 ? String(whole) : `${whole}.${String(paisa).padStart(2, '0')}`;
+}
+
+/** "5", "5.25", "0.5%" → basis points (500, 525, 50); null when it is not a percent with at most 2 decimals. */
+export function percentToBps(text: string): number | null {
+  const m = /^(\d{1,5})(?:\.(\d{1,2}))?$/.exec(text.trim().replace(/\s*%$/, ''));
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+}
+
+/** Basis points as the form shows them: 500 → "5", 525 → "5.25", 50 → "0.5". */
+export function bpsToPercentText(bps: number): string {
+  const whole = Math.trunc(bps / 100);
+  const rest = Math.abs(bps % 100);
+  if (rest === 0) return String(whole);
+  return `${whole}.${String(rest).padStart(2, '0').replace(/0$/, '')}`;
+}
+
+function wholeNumber(text: string): number | null {
+  const t = text.trim().replace(/,/g, '');
+  return /^\d{1,6}$/.test(t) ? Number(t) : null;
+}
+
+function dayList(text: string): number[] | null {
+  const parts = text.split(/[,\s]+/).filter((p) => p.length > 0);
+  if (parts.length > 5) return null;
+  const days = parts.map(wholeNumber);
+  return days.every((d): d is number => d !== null) ? days : null;
+}
+
+function isoDate(text: string): string | null {
+  const t = text.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const d = new Date(`${t}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t ? t : null;
+}
+
+/** A field's value as the text in its box (a switch is not a box: '' for it). */
+export function fieldText(field: SettingField, value: unknown): string {
+  switch (field.kind) {
+    case 'percent':
+      return typeof value === 'number' ? bpsToPercentText(value) : '';
+    case 'rupees':
+      return typeof value === 'number' ? centsToRupeesText(value) : '';
+    case 'days':
+    case 'count':
+    case 'minutes':
+      return typeof value === 'number' ? String(value) : '';
+    case 'date':
+      return typeof value === 'string' ? value : '';
+    case 'dayList':
+      return Array.isArray(value) ? value.join(', ') : '';
+    case 'switch':
+      return '';
+  }
+}
+
+/** The value a field's text stands for, or an error in plain words. */
+export function parseField(field: SettingField, text: string): { value: unknown } | { error: string } {
+  switch (field.kind) {
+    case 'percent': {
+      const v = percentToBps(text);
+      return v === null ? { error: 'Type a percent, like 5 or 2.5' } : { value: v };
+    }
+    case 'rupees': {
+      const v = rupeesToCents(text);
+      return v === null ? { error: 'Type an amount in rupees, like 250' } : { value: v };
+    }
+    case 'days':
+    case 'count':
+    case 'minutes': {
+      const v = wholeNumber(text);
+      return v === null ? { error: 'Type a whole number' } : { value: v };
+    }
+    case 'date': {
+      const v = isoDate(text);
+      return v === null ? { error: 'Pick a day' } : { value: v };
+    }
+    case 'dayList': {
+      const v = dayList(text);
+      return v === null ? { error: 'Type up to 5 numbers, like 14, 3' } : { value: v };
+    }
+    case 'switch':
+      return { value: text === 'on' };
+  }
+}
+
+/** A value as words (the history, the "plan" hint): "5%", an amount in rupees, "90 days", "On". */
+export function formatValue(field: SettingField, value: unknown): string {
+  if (value === undefined || value === null) return '–';
+  switch (field.kind) {
+    case 'switch':
+      return value === true ? 'On' : 'Off';
+    case 'percent':
+      return typeof value === 'number' ? `${bpsToPercentText(value)}%` : '–';
+    case 'rupees':
+      return typeof value === 'number' ? money(value) : '–';
+    case 'days':
+      return typeof value === 'number' ? `${value} day${value === 1 ? '' : 's'}` : '–';
+    case 'minutes':
+      return typeof value === 'number' ? `${value} min` : '–';
+    case 'count':
+      return typeof value === 'number' ? String(value) : '–';
+    case 'date':
+      return typeof value === 'string' ? value : '–';
+    case 'dayList':
+      return Array.isArray(value) ? (value.length === 0 ? 'none' : `${value.join(', ')} days before`) : '–';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What a save sends, and what the history shows
+// ---------------------------------------------------------------------------
+
+/**
+ * The top-level settings that differ between `before` and `after` (a group is sent whole, as the server's patch
+ * takes it). Plain data only.
+ */
+export function settingsPatch(before: RewardSettings, after: RewardSettings): Partial<RewardSettings> {
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(after) as SettingKey[]) {
+    if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) patch[key] = after[key];
+  }
+  return patch as Partial<RewardSettings>;
+}
+
+/** True when this patch switches rewards on (the form asks first). */
+export function turnsRewardsOn(before: RewardSettings, patch: Partial<RewardSettings>): boolean {
+  return before.rewardsEnabled === false && patch.rewardsEnabled === true;
+}
+
+/** One saved change of a top-level setting as lines of words: "Gouda level cashback: 6% → 7%". */
+export function describeChange(key: string, from: unknown, to: unknown): string[] {
+  const fields = ALL_FIELDS.filter((f) => f.path[0] === key);
+  if (fields.length === 0) return [`${key}: ${JSON.stringify(from ?? null)} → ${JSON.stringify(to ?? null)}`];
+  const lines: string[] = [];
+  for (const f of fields) {
+    const a = valueAt(from, f.path, 1);
+    const b = valueAt(to, f.path, 1);
+    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    lines.push(`${f.label}: ${formatValue(f, a)} → ${formatValue(f, b)}`);
+  }
+  return lines;
+}
+
+// ---------------------------------------------------------------------------
+// Other words
+// ---------------------------------------------------------------------------
+
+export const LEVEL_WORD: Record<string, string> = { cheddar: 'Cheddar', gouda: 'Gouda', parmesan: 'Parmesan' };
+
+/** What the owner did in the admin (rw_admin_log actions). */
+export const ACTION_WORD: Record<string, string> = {
+  queue_approve: 'Approved a held reward',
+  queue_block: 'Blocked a held reward',
+  queue_undo: 'Undid a decision on a held reward',
+  staff_on: 'Marked a customer as staff',
+  staff_off: 'Took the staff mark off a customer',
+  customer_delete: 'Deleted a customer',
+  item_cost_set: 'Set a food cost',
+  item_cost_clear: 'Cleared a food cost',
+};
+
+/**
+ * Who made a change, in words: a dashboard login's name ('dash:<login id>'), the setup of the rewards tables
+ * ('system:0001_rewards'), the app's own owner screen ('app:<customer id>'), or the server itself.
+ */
+export function actorWord(actor: string | null, names: ReadonlyMap<string, string>): string {
+  if (actor === null) return 'Nobody yet';
+  if (actor.startsWith('dash:')) return names.get(actor.slice(5).toLowerCase()) ?? 'A removed dashboard login';
+  if (actor === 'system:0001_rewards') return 'Setup (every reward off)';
+  if (actor.startsWith('app:')) return 'The app’s owner screen';
+  return 'The rewards server';
+}

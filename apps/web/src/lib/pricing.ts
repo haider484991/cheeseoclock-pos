@@ -132,6 +132,49 @@ export function priceOrder(
   };
 }
 
+/** Each line's part of an order's totals: its share of the discount and its tax, in the order of the lines. */
+export interface LineBreakdown {
+  /** Each line's share of `discountCents` (they add up to it). */
+  shares: number[];
+  /** Each line's tax on what is left of it: added to the bill, or inside a tax-included price (0057). */
+  taxes: Array<{ added: number; included: number }>;
+}
+
+/**
+ * The same order as priceOrder, line by line (the rewards app's ShopPolicy, lib/rewards/shop-policy.ts: an app order
+ * carries each line's share of the shop's offer and its tax). Worked with the very helpers priceOrder uses, in the same
+ * order: one % on the lines it is worked on, or each category's part on its own lines. priceOrder itself is untouched;
+ * its totals are the sums of these (pricing.test.ts, and checked again on every app order).
+ */
+export function lineBreakdown(
+  lines: ReadonlyArray<PricedLine>,
+  discountPercent = 0,
+  categoryPercents: ReadonlyArray<WebsiteCategoryPercent> = [],
+): LineBreakdown {
+  let shares: number[] | null = null;
+  const own = cleanCategoryPercents(categoryPercents);
+  if (own.length > 0) {
+    const plans = websiteDiscountParts(lines, discountPercent, own);
+    if (discountPartsToSend(plans) !== null) {
+      const byParts = lines.map(() => 0);
+      for (const p of plans) {
+        if (p.amountCents <= 0) continue;
+        const weights = lines.map((l, i) => (p.lineIndexes.includes(i) ? l.lineTotalCents : 0));
+        allocateDiscount(weights, p.amountCents).forEach((x, i) => {
+          byParts[i] = (byParts[i] ?? 0) + x;
+        });
+      }
+      shares = byParts;
+    }
+  }
+  const weights = discountWeights(lines);
+  const final =
+    shares ?? allocateDiscount(weights, percentDiscountCents(weights.reduce((s, w) => s + w, 0), discountPercent));
+  const subtotal = lines.reduce((s, l) => s + l.lineTotalCents, 0);
+  const taxes = lines.map((line, i) => (subtotal > 0 ? lineTax(line, final[i] ?? 0) : { added: 0, included: 0 }));
+  return { shares: final, taxes };
+}
+
 /**
  * One line's tax on what is left of it after its share (pos-domain lineTaxOf): added on top, or —
  * its price including the tax (0057) — the part of it the rate makes up, added to nothing.

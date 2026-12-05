@@ -46,6 +46,11 @@
  *    page: its own golden, __fixtures__/home-page-2026-11-03.json, taken from
  *    this code in each state (WRITE_HOME_GOLDEN=1), stands for the old one
  *    (the last test here spells out what is on it).
+ *  - 2026-12-06 (launch decision D10): the sitemap lists the app's account
+ *    deletion page, /delete-account, after the area pages
+ *    (__fixtures__/sitemap-additions.ts). The app's new pages (/delete-account,
+ *    /r/<code>, /.well-known/assetlinks.json) and /privacy are not in the
+ *    golden: app-pages.test.ts covers them.
  * Apart from those, states (b) and (c) are the golden byte for byte.
  */
 import { createHash } from 'node:crypto';
@@ -63,6 +68,7 @@ import { withShareImageFont } from './__fixtures__/share-image-font';
 import { withAreaListAdditions } from './__fixtures__/area-list';
 import { renderServer, stableHtml } from './__fixtures__/render-pages';
 import { siteHeaderOf, withSiteHeader } from './__fixtures__/site-header';
+import { DELETE_ACCOUNT_SITEMAP_ENTRY, withSitemapAdditions } from './__fixtures__/sitemap-additions';
 
 const db = vi.hoisted(() => ({
   pg: null as unknown as { query: (t: string, v: unknown[]) => Promise<{ rows: unknown[] }> },
@@ -419,9 +425,21 @@ describe('nothing new stored: every page exactly as v0.7.30', () => {
 
     it(`(${state}) the share images, the manifest, robots.txt and the sitemap`, () => {
       expect(now.images[state]).toEqual(withShareImageFont(golden.images[state]));
-      expect(now.routes[state]).toEqual(golden.routes[state]);
+      // The sitemap gains /delete-account after the area pages (2026-12-06, __fixtures__/sitemap-additions).
+      expect(now.routes[state]).toEqual(withSitemapAdditions(golden.routes[state]));
     });
   }
+
+  it('the sitemap (2026-12-06): the app’s deletion page once, last; no invite page (/r/…) and no private page', () => {
+    for (const state of ['a', 'b', 'c']) {
+      const urls = (now.routes[state] as { sitemap: Array<{ url: string }> }).sitemap.map((e) => e.url);
+      expect(urls.at(-1), state).toBe(DELETE_ACCOUNT_SITEMAP_ENTRY.url);
+      expect(urls.filter((u) => u.endsWith('/delete-account')), state).toHaveLength(1);
+      expect(urls.filter((u) => /\/r\/|\/dashboard|\/\.well-known\//.test(u)), state).toEqual([]);
+      // Never a page whose path ends in "app" (OpenNext would render the home page for it if its loader patch failed).
+      expect(urls.filter((u) => /app\/?$/i.test(new URL(u).pathname)), state).toEqual([]);
+    }
+  });
 
   it('GET /api/menu with a menu published, with and without a settings block', () => {
     expect(now.apiMenu).toEqual(golden.apiMenu);

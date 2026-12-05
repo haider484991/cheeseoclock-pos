@@ -8,6 +8,7 @@ import { ensureWebOrderColumns } from '@/lib/web-order-columns';
 import { remindWaitingOrdersNow } from '@/lib/whatsapp-bot-run';
 import { orderInProcess } from '@/lib/whatsapp-order';
 import { readDiscountParts, type WebDiscountPart } from '@cheeseoclock/shared-types';
+import { rewardsOnTillStatus } from '@/lib/rewards/status-hook';
 
 export const dynamic = 'force-dynamic';
 // Force every DB query in this route to hit the live database. Without this,
@@ -41,11 +42,15 @@ export async function GET(req: Request): Promise<Response> {
     // Expire orders nobody confirmed in time BEFORE handing out the list, so
     // a till that comes back after a long outage never cooks a stale order.
     // The customer's tracker shows "couldn't confirm — please call".
-    await sql()`
+    const expired = (await sql()`
       UPDATE web_orders
          SET status = 'cancelled', updated_at = now()
        WHERE status = 'new' AND created_at < ${unconfirmedOrderCutoff()}
-    `;
+       RETURNING id
+    `) as Array<{ id: unknown }>;
+    // An app order cancelled here takes back its pending Cheese Cash now, not at the nightly catch-up: after this
+    // answer has gone, never throwing (lib/rewards/status-hook; nothing happens for website orders).
+    for (const row of Array.isArray(expired) ? expired : []) waitUntil(rewardsOnTillStatus(String(row.id), 'cancelled'));
     const device = (new URL(req.url).searchParams.get('device') ?? '').slice(0, 100) || 'unknown';
     const claimed = (await sql()`
       UPDATE web_orders

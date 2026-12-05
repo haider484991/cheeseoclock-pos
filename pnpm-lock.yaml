@@ -198,6 +198,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@cheeseoclock/rewards-server':
+        specifier: workspace:*
+        version: link:../../packages/rewards-server
+      '@cheeseoclock/rewards-shared':
+        specifier: workspace:*
+        version: link:../../packages/rewards-shared
       '@cheeseoclock/shared-schemas':
         specifier: workspace:*
         version: link:../../packages/shared-schemas
@@ -307,6 +313,29 @@ importers:
       vitest:
         specifier: ^2.0.5
         version: 2.1.9(@types/node@24.19.1)
+
+  packages/rewards-server:
+    dependencies:
+      '@cheeseoclock/rewards-shared':
+        specifier: workspace:*
+        version: link:../rewards-shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+
+  packages/rewards-shared:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
 
   packages/shared-schemas:
     dependencies:
@@ -5267,6 +5296,9 @@ packages:
 
   zod@4.1.11:
     resolution: {integrity: sha512-WPsqwxITS2tzx1bzhIKsEs19ABD5vmCVa4xBo2tq/SrV4RNZtfws1EnCWQXM6yh8bD08a1idvkB5MZSBiZsjwg==}
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zustand@4.5.7:
     resolution: {integrity: sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw==}
@@ -10847,6 +10879,8 @@ snapshots:
   zod@3.25.76: {}
 
   zod@4.1.11: {}
+
+  zod@4.6.7: {}
 
   zustand@4.5.7(@types/react@18.3.29)(react@18.3.1):
     dependencies:

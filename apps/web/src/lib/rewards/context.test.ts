@@ -1,0 +1,171 @@
+/**
+ * lib/rewards/context.ts: the rewards server's configuration from the Worker's secrets (lazy, cached, 503 while a
+ * value is missing or malformed, SMS and Spin & Win always off), its database through the website's own postgres.js
+ * pool (every value sent as text, transactions through begin), and the request and dashboard contexts.
+ * Test secrets are made at run time, never written down.
+ */
+import { randomBytes } from 'node:crypto';
+import { HandlerError } from '@cheeseoclock/rewards-server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const client = vi.hoisted(() => ({
+  calls: [] as Array<{ text: string; params: unknown[] }>,
+  begins: 0,
+  throwOnGet: null as Error | null,
+}));
+vi.mock('@/lib/db', () => {
+  const unsafe = (text: string, params: unknown[] = []) => {
+    client.calls.push({ text, params });
+    return Promise.resolve([{ n: '1' }]);
+  };
+  const begin = async (fn: (tx: unknown) => Promise<unknown>) => {
+    client.begins += 1;
+    return fn({ unsafe });
+  };
+  return {
+    pgClient: () => {
+      if (client.throwOnGet) throw client.throwOnGet;
+      return { unsafe, begin };
+    },
+    sql: () => () => Promise.resolve([]),
+  };
+});
+
+const { appContext, bearerToken, clientIp, dashboardOwnerContext, DEFAULT_REFERRAL_BASE, rewardsConfig, rewardsDb } = await import('./context');
+
+const secret = () => randomBytes(32).toString('base64url');
+
+beforeEach(() => {
+  vi.stubEnv('REWARDS_HASH_SECRET', secret());
+  vi.stubEnv('REWARDS_OWNER_PHONES', '');
+  vi.stubEnv('REWARDS_REVIEW_PHONES', '');
+  vi.stubEnv('REWARDS_REFERRAL_BASE', '');
+  client.calls = [];
+  client.begins = 0;
+  client.throwOnGet = null;
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const unavailable = (run: () => unknown) => {
+  try {
+    run();
+  } catch (e) {
+    expect(e).toBeInstanceOf(HandlerError);
+    expect((e as HandlerError).code).toBe('unavailable');
+    expect((e as HandlerError).status).toBe(503);
+    return;
+  }
+  throw new Error('expected 503 unavailable');
+};
+
+describe('rewardsConfig', () => {
+  it('reads the secrets, keeps SMS and Spin & Win off, and defaults the referral address to www', () => {
+    vi.stubEnv('REWARDS_REVIEW_PHONES', ' +923001234567 , +923007654321 ');
+    const config = rewardsConfig();
+    expect(config).toMatchObject({
+      ownerPhones: [],
+      reviewPhones: ['+923001234567', '+923007654321'],
+      referralBase: DEFAULT_REFERRAL_BASE,
+      shopWhatsApp: '923009367865',
+      smsSignIn: false,
+      spinCleared: false,
+    });
+    expect(DEFAULT_REFERRAL_BASE).toBe('https://www.cheeseoclock.net/r/');
+    expect(rewardsConfig()).toBe(config); // made once, kept while nothing changes
+    vi.stubEnv('REWARDS_REFERRAL_BASE', 'https://www.cheeseoclock.net/invite/');
+    expect(rewardsConfig().referralBase).toBe('https://www.cheeseoclock.net/invite/');
+  });
+
+  it('answers 503 without the hash secret, with a short one, or with a malformed phone, and logs no value', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubEnv('REWARDS_HASH_SECRET', '');
+    unavailable(() => rewardsConfig());
+    const short = randomBytes(8).toString('hex');
+    vi.stubEnv('REWARDS_HASH_SECRET', short);
+    unavailable(() => rewardsConfig());
+    vi.stubEnv('REWARDS_HASH_SECRET', secret());
+    vi.stubEnv('REWARDS_OWNER_PHONES', '03001234567');
+    unavailable(() => rewardsConfig());
+    vi.stubEnv('REWARDS_OWNER_PHONES', '+923001234567');
+    vi.stubEnv('REWARDS_REVIEW_PHONES', '+923001234567');
+    unavailable(() => rewardsConfig()); // a review phone is never an owner phone
+    const logged = JSON.stringify(log.mock.calls);
+    expect(logged).not.toContain(short);
+    expect(logged).not.toContain('03001234567');
+    expect(logged).not.toContain('+923001234567');
+  });
+});
+
+describe('rewardsDb', () => {
+  it('sends every value as text through the website’s pool, and runs transactions with begin', async () => {
+    const db = rewardsDb();
+    const at = new Date('2026-12-05T21:00:00.000Z');
+    await db.query('SELECT $1, $2, $3, $4, $5, $6', [7, true, null, at, 'x', { a: 1 }]);
+    expect(client.calls.at(-1)!.params).toEqual(['7', 'true', null, '2026-12-05T21:00:00.000Z', 'x', '{"a":1}']);
+    const rows = await db.tx(async (tx) => {
+      await tx.tx(async (inner) => inner.query('SELECT 2')); // a nested transaction joins the outer one
+      return tx.query('SELECT 3');
+    });
+    expect(client.begins).toBe(1);
+    expect(rows).toEqual([{ n: '1' }]);
+  });
+
+  it('answers 503 when the website has no TCP database (the Neon HTTP driver)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    client.throwOnGet = new Error('pgClient() needs a TCP Postgres');
+    const db = rewardsDb(); // nothing happens until it is used
+    await expect(db.query('SELECT 1')).rejects.toMatchObject({ code: 'unavailable' });
+  });
+});
+
+describe('the request context', () => {
+  it('reads the bearer token and Cloudflare’s client address, never x-forwarded-for', () => {
+    const req = (headers: Record<string, string>) => new Request('https://site.test/api/app/v1/me', { headers });
+    const token = randomBytes(24).toString('base64url');
+    expect(bearerToken(req({ authorization: `Bearer ${token}` }))).toBe(token);
+    expect(bearerToken(req({ authorization: `bearer   ${token}` }))).toBe(token);
+    expect(bearerToken(req({ authorization: `Basic ${token}` }))).toBeNull();
+    expect(bearerToken(req({}))).toBeNull();
+    expect(clientIp(req({ 'cf-connecting-ip': '203.0.113.9', 'x-real-ip': '10.0.0.1', 'x-forwarded-for': '1.1.1.1' }))).toBe('203.0.113.9');
+    expect(clientIp(req({ 'x-real-ip': '10.0.0.1', 'x-forwarded-for': '1.1.1.1' }))).toBe('10.0.0.1');
+    expect(clientIp(req({ 'x-forwarded-for': '1.1.1.1' }))).toBe('unknown');
+  });
+
+  it('builds the handler context: the shop’s rules, no SMS, the clock passed in', () => {
+    const now = new Date('2026-12-05T12:00:00.000Z');
+    const ctx = appContext(new Request('https://site.test/api/app/v1/menu', { headers: { 'cf-connecting-ip': '203.0.113.9' } }), now);
+    expect(ctx.now).toBe(now);
+    expect(ctx.auth).toEqual({ token: null, ip: '203.0.113.9' });
+    expect(ctx.sms.available).toBe(false);
+    expect(typeof ctx.shop.priceCart).toBe('function');
+    expect(ctx.config.spinCleared).toBe(false);
+    expect(ctx.owner).toBeUndefined();
+  });
+
+  it('is 503 while the configuration is missing', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubEnv('REWARDS_HASH_SECRET', '');
+    unavailable(() => appContext(new Request('https://site.test/api/app/v1/menu')));
+  });
+});
+
+describe('dashboardOwnerContext', () => {
+  const loginId = '01a0ed81-0000-7000-8000-000000000001';
+  it('acts as the dashboard owner login', () => {
+    const ctx = dashboardOwnerContext({ loginId, displayName: '  Shop Owner  ', role: 'owner' });
+    expect(ctx.owner).toEqual({ kind: 'dashboard', dashLoginId: loginId, name: 'Shop Owner' });
+    expect(ctx.config.spinCleared).toBe(false);
+  });
+
+  it('refuses a manager', () => {
+    expect(() => dashboardOwnerContext({ loginId, displayName: 'Manager', role: 'manager' })).toThrow(HandlerError);
+    try {
+      dashboardOwnerContext({ loginId, displayName: 'Manager', role: 'manager' });
+    } catch (e) {
+      expect((e as HandlerError).code).toBe('forbidden');
+    }
+  });
+});

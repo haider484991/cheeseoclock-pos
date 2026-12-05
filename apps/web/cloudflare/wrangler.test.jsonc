@@ -3,6 +3,8 @@
 // Built and deployed by `node scripts/build-cloudflare.mjs test --deploy`.
 // Secrets (never here), with `wrangler secret bulk`: BRIDGE_SECRET, META_APP_SECRET, WHATSAPP_VERIFY_TOKEN (made-up
 // test values). No WhatsApp or Meta tokens: nothing is ever sent from the test.
+// The rewards app: REWARDS_HASH_SECRET (a different one from the live Worker's), REWARDS_OWNER_PHONES and
+// REWARDS_REVIEW_PHONES (may be empty).
 {
   "name": "cheeseoclock-test",
   "main": "cf-worker.mjs",
@@ -18,6 +20,8 @@
   "r2_buckets": [{ "binding": "TILL_BACKUPS", "bucket_name": "cheeseoclock-till-backups-test" }],
   "placement": { "mode": "targeted", "region": "aws:ap-southeast-1" },
   "limits": { "cpu_ms": 30000 },
+  // The rewards app's nightly job (cloudflare/worker.mjs scheduled): 21:00 UTC = 02:00 in Karachi, after the 1 AM close.
+  "triggers": { "crons": ["0 21 * * *"] },
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true }
