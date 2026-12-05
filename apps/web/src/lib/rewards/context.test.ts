@@ -1,7 +1,7 @@
 /**
  * lib/rewards/context.ts: the rewards server's configuration from the Worker's secrets (lazy, cached, 503 while a
  * value is missing or malformed, SMS and Spin & Win always off), its database through the website's own postgres.js
- * pool (every value sent as text, transactions as BEGIN … COMMIT on a reserved connection), and the request and
+ * pool (every value sent as text), each transaction on a one-connection client of its own (BEGIN … COMMIT), and the request and
  * dashboard contexts.
  * Test secrets are made at run time, never written down.
  */
@@ -10,36 +10,76 @@ import { HandlerError } from '@cheeseoclock/rewards-server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const client = vi.hoisted(() => ({
-  calls: [] as Array<{ text: string; params: unknown[]; on: 'pool' | 'reserved' }>,
-  reserves: 0,
-  releases: 0,
+  calls: [] as Array<{ text: string; params: unknown[]; on: 'pool' | 'tx' }>,
+  opened: 0,
+  ended: 0,
+  /** Statements handed to a transaction's client while another of its statements had not answered yet. */
+  overlapped: 0,
   /** What COMMIT answers (Postgres answers ROLLBACK when the transaction had failed). */
   commitAnswer: 'COMMIT',
+  /** The connection closes while this statement runs (it fails with CONNECTION_CLOSED), or right after it answered. */
+  dropDuring: null as string | null,
+  dropAfter: null as string | null,
   throwOnGet: null as Error | null,
 }));
 vi.mock('@/lib/db', () => {
-  const unsafeOn = (on: 'pool' | 'reserved') => (text: string, params: unknown[] = []) => {
-    client.calls.push({ text, params, on });
-    if (text === 'COMMIT' && client.commitAnswer === 'THROW_PG') {
-      return Promise.reject(Object.assign(new Error('could not serialize access'), { severity: 'ERROR', code: '40001' }));
-    }
-    if (text === 'COMMIT' && client.commitAnswer === 'THROW_CLOSED') {
-      return Promise.reject(Object.assign(new Error('write CONNECTION_CLOSED'), { code: 'CONNECTION_CLOSED' }));
-    }
-    const rows =Object.assign([{ n: '1' }], { command: text === 'COMMIT' ? client.commitAnswer : text.split(' ')[0] });
-    return Promise.resolve(rows);
+  const answer = (text: string) => Object.assign([{ n: '1' }], { command: text === 'COMMIT' ? client.commitAnswer : text.split(' ')[0] });
+  const pool = {
+    unsafe: (text: string, params: unknown[] = []) => {
+      client.calls.push({ text, params, on: 'pool' });
+      return Promise.resolve(answer(text));
+    },
+    // postgres.js's own, never used: begin never takes its connection under max_pipeline 0, and reserve() never
+    // answers when it must open one without a type lookup (lib/db.ts pgTransactionClient).
+    begin: () => Promise.reject(new Error('postgres.js begin: never use it')),
+    reserve: () => Promise.reject(new Error('postgres.js reserve: never use it')),
   };
-  // The website's pool as postgres.js gives it: begin is there but must never be used (max_pipeline 0 breaks it).
-  const begin = () => Promise.reject(new Error('postgres.js begin is broken with max_pipeline 0: never use it'));
-  const reserve = async () => {
-    client.reserves += 1;
-    return { unsafe: unsafeOn('reserved'), release: () => void (client.releases += 1) };
+  // A transaction's own one-connection client, as postgres.js gives it: a statement runs once execute() hands it over.
+  const txClient = (onclose: () => void) => {
+    client.opened += 1;
+    let running = 0;
+    return {
+      unsafe: (text: string, params: unknown[] = []) => {
+        let started: Promise<unknown> | null = null;
+        const run = () => {
+          started ??= (async () => {
+            client.calls.push({ text, params, on: 'tx' });
+            if (running > 0) client.overlapped += 1;
+            running += 1;
+            await new Promise((r) => setTimeout(r, 1));
+            running -= 1;
+            if (client.dropDuring === text) {
+              onclose();
+              throw Object.assign(new Error('write CONNECTION_CLOSED'), { code: 'CONNECTION_CLOSED' });
+            }
+            if (text === 'COMMIT' && client.commitAnswer === 'THROW_PG') {
+              throw Object.assign(new Error('could not serialize access'), { severity: 'ERROR', code: '40001' });
+            }
+            if (client.dropAfter === text) setTimeout(onclose, 0);
+            return answer(text);
+          })();
+          return started;
+        };
+        const query = {
+          execute() {
+            void run().catch(() => undefined);
+            return query;
+          },
+          then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => run().then(ok, bad),
+        };
+        return query;
+      },
+      end: async () => {
+        client.ended += 1;
+      },
+    };
   };
   return {
     pgClient: () => {
       if (client.throwOnGet) throw client.throwOnGet;
-      return { unsafe: unsafeOn('pool'), begin, reserve };
+      return pool;
     },
+    pgTransactionClient: txClient,
     sql: () => () => Promise.resolve([]),
   };
 });
@@ -54,9 +94,12 @@ beforeEach(() => {
   vi.stubEnv('REWARDS_REVIEW_PHONES', '');
   vi.stubEnv('REWARDS_REFERRAL_BASE', '');
   client.calls = [];
-  client.reserves = 0;
-  client.releases = 0;
+  client.opened = 0;
+  client.ended = 0;
+  client.overlapped = 0;
   client.commitAnswer = 'COMMIT';
+  client.dropDuring = null;
+  client.dropAfter = null;
   client.throwOnGet = null;
 });
 afterEach(() => {
@@ -115,7 +158,7 @@ describe('rewardsConfig', () => {
 });
 
 describe('rewardsDb', () => {
-  it('sends every value as text through the website’s pool, and runs a transaction on one reserved connection', async () => {
+  it('sends every value as text through the website’s pool, and runs a transaction on a one-connection client of its own', async () => {
     const db = rewardsDb();
     const at = new Date('2026-12-05T21:00:00.000Z');
     await db.query('SELECT $1, $2, $3, $4, $5, $6', [7, true, null, at, 'x', { a: 1 }]);
@@ -125,18 +168,25 @@ describe('rewardsDb', () => {
       await tx.tx(async (inner) => inner.query('SELECT 2')); // a nested transaction joins the outer one
       return tx.query('SELECT 3', [4]);
     });
-    expect(rows).toEqual([{ n: '1' }]);
+    expect([...rows]).toEqual([{ n: '1' }]);
     expect(client.calls.map((c) => [c.on, c.text])).toEqual([
-      ['reserved', 'BEGIN'],
-      ['reserved', 'SELECT 2'],
-      ['reserved', 'SELECT 3'],
-      ['reserved', 'COMMIT'],
+      ['tx', 'BEGIN'],
+      ['tx', 'SELECT 2'],
+      ['tx', 'SELECT 3'],
+      ['tx', 'COMMIT'],
     ]);
     expect(client.calls[2]!.params).toEqual(['4']);
-    expect([client.reserves, client.releases]).toEqual([1, 1]);
+    expect([client.opened, client.ended]).toEqual([1, 1]);
   });
 
-  it('rolls back when the work throws, and the connection goes back to the pool', async () => {
+  it('hands the transaction’s statements over one at a time, even when the work sends two at once', async () => {
+    const db = rewardsDb();
+    await db.tx(async (tx) => Promise.all([tx.query('SELECT 1'), tx.query('SELECT 2'), tx.query('SELECT 3')]));
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'SELECT 1', 'SELECT 2', 'SELECT 3', 'COMMIT']);
+    expect(client.overlapped).toBe(0);
+  });
+
+  it('rolls back when the work throws, and ends its client', async () => {
     const db = rewardsDb();
     await expect(
       db.tx(async (tx) => {
@@ -145,24 +195,44 @@ describe('rewardsDb', () => {
       }),
     ).rejects.toThrow('the handler refused');
     expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1', 'ROLLBACK']);
-    expect([client.reserves, client.releases]).toEqual([1, 1]);
+    expect([client.opened, client.ended]).toEqual([1, 1]);
   });
 
-  it('a COMMIT Postgres refused gives the connection back; a connection that broke is left to postgres.js', async () => {
-    const db = rewardsDb();
+  it('a COMMIT Postgres refused fails the transaction, and its client is ended', async () => {
     client.commitAnswer = 'THROW_PG';
-    await expect(db.tx(async (tx) => tx.query('INSERT 1'))).rejects.toMatchObject({ code: '40001' });
-    expect([client.reserves, client.releases]).toEqual([1, 1]);
-    client.commitAnswer = 'THROW_CLOSED';
-    await expect(db.tx(async (tx) => tx.query('INSERT 1'))).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
-    expect([client.reserves, client.releases]).toEqual([2, 1]);
+    await expect(rewardsDb().tx(async (tx) => tx.query('INSERT 1'))).rejects.toMatchObject({ code: '40001' });
+    expect(client.ended).toBe(1);
+  });
+
+  it('a connection that closes during a statement: nothing more is sent, not even ROLLBACK, and the error comes back', async () => {
+    client.dropDuring = 'INSERT 1';
+    await expect(
+      rewardsDb().tx(async (tx) => {
+        await tx.query('INSERT 1');
+        await tx.query('INSERT 2');
+      }),
+    ).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
+    expect(client.ended).toBe(1);
+  });
+
+  it('a connection that closes between statements: the next one fails at once instead of being sent (never outside the transaction)', async () => {
+    client.dropAfter = 'INSERT 1';
+    await expect(
+      rewardsDb().tx(async (tx) => {
+        await tx.query('INSERT 1');
+        await new Promise((r) => setTimeout(r, 5)); // the close arrives meanwhile
+        await tx.query('INSERT 2');
+      }),
+    ).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
+    expect(client.ended).toBe(1);
   });
 
   it('fails when Postgres turned the COMMIT into a ROLLBACK (an error caught inside the work), never claims it kept', async () => {
     client.commitAnswer = 'ROLLBACK';
-    const db = rewardsDb();
-    await expect(db.tx(async (tx) => tx.query('INSERT 1'))).rejects.toThrow(/not committed \(ROLLBACK\)/);
-    expect(client.releases).toBe(1);
+    await expect(rewardsDb().tx(async (tx) => tx.query('INSERT 1'))).rejects.toThrow(/not committed \(ROLLBACK\)/);
+    expect(client.ended).toBe(1);
   });
 
   it('answers 503 when the website has no TCP database (the Neon HTTP driver)', async () => {

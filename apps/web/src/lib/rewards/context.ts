@@ -12,7 +12,7 @@ import {
   type ServerLogEvent,
 } from '@cheeseoclock/rewards-server';
 import type postgres from 'postgres';
-import { pgClient } from '@/lib/db';
+import { pgClient, pgTransactionClient } from '@/lib/db';
 import type { DashUser } from '@/lib/dashboard/session';
 import { siteShopPolicy } from './shop-policy';
 
@@ -91,79 +91,89 @@ function asPgText(value: unknown): string | null {
   return String(value);
 }
 
-type Unsafe = Pick<postgres.Sql, 'unsafe'> | Pick<postgres.TransactionSql, 'unsafe'>;
+type Unsafe = Pick<postgres.Sql, 'unsafe'>;
 
-/** A connection held for one transaction (postgres.js `sql.reserve()`). */
-type Reserved = Pick<postgres.ReservedSql, 'unsafe' | 'release'>;
+/** What a transaction is given (lib/db.ts pgTransactionClient): a client of its own with one connection. */
+type TxClient = Pick<postgres.Sql, 'unsafe' | 'end'>;
+type OpenTx = (onclose: () => void) => TxClient;
+
+/** A statement inside a transaction: the rows, with the command Postgres answered (COMMIT may answer ROLLBACK). */
+type TxRows = readonly object[] & { command?: string };
 
 /**
- * postgres.js's client as the rewards server's PostgresJsLike, every value sent as text (as sql() sends them).
- *
- * A transaction is BEGIN … COMMIT on a connection held with `sql.reserve()`, never postgres.js's own `sql.begin`: the
- * website's pool sends one statement at a time (lib/db.ts, max_pipeline 0, for Supabase's pooler), and postgres.js
- * 3.4.9's begin then never takes its connection (its onexecute runs only while `sent.length < max_pipeline`): it fails
- * with UNSAFE_TRANSACTION at 2 connections and crashes at 1. Found on the test Worker, 6 Dec 2026, before launch;
- * postgres-wire.test.ts runs the app's API through the real postgres.js and a real wire-protocol server.
+ * postgres.js's client as the rewards server's PostgresJsLike, every value sent as text (as sql() sends them). A
+ * transaction runs on a client of its own (inTransaction), never on the pool's `reserve()` or postgres.js's `begin`
+ * (lib/db.ts pgTransactionClient says why).
  */
-function asPostgresJsLike(client: Unsafe, reserve: (() => Promise<Reserved>) | null): PostgresJsLike {
+function asPostgresJsLike(client: Unsafe, openTx: OpenTx | null): PostgresJsLike {
   return {
     unsafe: (text, params = []) => client.unsafe(text, params.map(asPgText)),
     begin: <T>(fn: (inner: PostgresJsLike) => Promise<T>): PromiseLike<T> => {
       // The rewards server joins a nested transaction to the outer one and never begins inside one.
-      if (reserve === null) return Promise.reject(new Error('rewards: no transaction inside a transaction'));
-      return inTransaction(reserve, (conn) => fn(asPostgresJsLike(conn, null)));
+      if (openTx === null) return Promise.reject(new Error('rewards: no transaction inside a transaction'));
+      return inTransaction(openTx, (send) => fn(asPostgresJsLike({ unsafe: send } as unknown as Unsafe, null)));
     },
   };
 }
 
 /**
- * Runs `fn` between BEGIN and COMMIT on a reserved connection; ROLLBACK when it throws. The connection goes back to the
- * pool only after a COMMIT or ROLLBACK answered: one that broke on the way has already been taken back by postgres.js
- * (its onclose), and releasing it again would put a closed connection in the open queue.
+ * Runs `fn` between BEGIN and COMMIT on a client of its own with one connection (lib/db.ts pgTransactionClient), then
+ * ends that client. ROLLBACK when `fn` throws; COMMIT that Postgres answers with ROLLBACK (an error caught inside `fn`)
+ * throws, never passes for kept.
+ *
+ * Its statements go to postgres.js one at a time, each handed over (execute()) in the same step as the check that the
+ * connection is still open. Nothing ever waits in postgres.js's own queue: when a connection closes, postgres.js opens
+ * a new one for whatever waits there, which would run it outside the transaction, kept on its own. Once the connection
+ * has closed (Postgres has then rolled the transaction back), every statement, the ROLLBACK and the COMMIT included,
+ * fails at once with CONNECTION_CLOSED instead of being sent.
  */
-async function inTransaction<T>(reserve: () => Promise<Reserved>, fn: (conn: Reserved) => Promise<T>): Promise<T> {
-  const conn = await reserve();
-  let ended = false;
+async function inTransaction<T>(
+  openTx: OpenTx,
+  fn: (send: (text: string, params?: unknown[]) => Promise<TxRows>) => Promise<T>,
+): Promise<T> {
+  let closed = false;
+  const client = openTx(() => {
+    closed = true;
+  });
+  let previous: Promise<unknown> = Promise.resolve();
+  const send = (text: string, params: unknown[] = []): Promise<TxRows> => {
+    const turn = previous.then((): PromiseLike<TxRows> => {
+      if (closed) throw connectionClosed();
+      const query = client.unsafe(text, params as postgres.ParameterOrJSON<never>[]);
+      query.execute();
+      return query as unknown as PromiseLike<TxRows>;
+    });
+    previous = turn.catch(() => undefined);
+    return turn;
+  };
   try {
-    await conn.unsafe('BEGIN');
+    await send('BEGIN');
     let result: T;
     try {
-      result = await fn(conn);
+      result = await fn(send);
     } catch (e) {
-      await conn.unsafe('ROLLBACK').then(
-        () => {
-          ended = true;
-        },
-        () => undefined,
-      );
+      await send('ROLLBACK').catch(() => undefined);
       throw e;
     }
-    const done = await conn.unsafe('COMMIT').catch((e: unknown) => {
-      // Postgres refused the COMMIT itself (the transaction is over, the connection fine); a broken connection is not.
-      ended = answeredByPostgres(e);
-      throw e;
-    });
-    ended = true;
-    // Postgres answers COMMIT in a failed transaction (an error caught inside fn) with ROLLBACK, not an error.
-    if (done.command !== 'COMMIT') throw new Error(`rewards: the transaction was not committed (${done.command})`);
+    const done = await send('COMMIT');
+    if (done.command !== 'COMMIT') throw new Error(`rewards: the transaction was not committed (${done.command ?? 'no answer'})`);
     return result;
   } finally {
-    if (ended) conn.release();
+    // Its socket closed before the next transaction opens one (a Worker request may hold only six at once).
+    await client.end({ timeout: 1 }).catch(() => undefined);
   }
 }
 
-/**
- * An error Postgres sent (postgres.js PostgresError carries the server's severity), as against the connection breaking
- * (postgres.js's own CONNECTION_* errors carry none). Not by class name: the Worker's bundle may rename classes.
- */
-function answeredByPostgres(e: unknown): boolean {
-  return typeof e === 'object' && e !== null && typeof (e as { severity?: unknown }).severity === 'string';
+/** As postgres.js's own error for a connection that closed: no `severity`, since Postgres did not send it. */
+function connectionClosed(): Error {
+  return Object.assign(new Error('rewards: the database connection closed during the transaction'), { code: 'CONNECTION_CLOSED' });
 }
 
 /**
  * The rewards tables' database: the website's own postgres.js pool for this request (lib/db.ts pgClient: prepare false,
- * one statement at a time, 2 connections on Workers), taken on first use. No TCP database (the Neon HTTP driver, or no
- * DATABASE_URL) answers 'unavailable': the rewards server needs transactions.
+ * one statement at a time, 2 connections on Workers), taken on first use, and a client of its own for each transaction
+ * (lib/db.ts pgTransactionClient). No TCP database (the Neon HTTP driver, or no DATABASE_URL) answers 'unavailable': the
+ * rewards server needs transactions.
  */
 export function rewardsDb(): Db {
   let db: Db | null = null;
@@ -176,8 +186,7 @@ export function rewardsDb(): Db {
       console.error('rewards database unavailable (503):', e instanceof Error ? e.message : 'no client');
       throw new HandlerError('unavailable', UNAVAILABLE_MESSAGE);
     }
-    const pool = client;
-    db = postgresJsDb(asPostgresJsLike(pool, () => pool.reserve()));
+    db = postgresJsDb(asPostgresJsLike(client, (onclose) => pgTransactionClient(onclose)));
     return db;
   };
   return {

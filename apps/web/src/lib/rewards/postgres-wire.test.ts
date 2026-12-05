@@ -1,9 +1,13 @@
 /**
  * The rewards app's API through the website's REAL database client (6 Dec 2026): the route, lib/rewards/context.ts and
- * lib/db.ts's own postgres.js pool (pgClient: prepare false, one statement at a time, max_pipeline 0) against PGlite's
- * wire-protocol server, with the website's schema and the rewards migration. The other rewards tests reach PGlite
- * through a stand-in for that client, which is how postgres.js 3.4.9's begin, broken under max_pipeline 0, reached the
- * test Worker before anyone saw it (context.ts inTransaction).
+ * lib/db.ts's own postgres.js clients (pgClient's pool and pgTransactionClient: prepare false, one statement at a time)
+ * against PGlite's wire-protocol server, with the website's schema and the rewards migration. The other rewards tests
+ * reach PGlite through a stand-in for those clients, which is how two postgres.js 3.4.9 faults reached the test Worker
+ * unseen: begin, broken under max_pipeline 0, and reserve(), which never answers when it must open a connection without
+ * a type lookup (lib/db.ts pgTransactionClient).
+ *
+ * Every call runs as the Worker runs it (cloudflare/worker.mjs): one request with a pool of its own (max 2, no type
+ * lookup, idle connections closed after 2 s), ended after it. A call that does not answer in 20 s fails.
  *
  * Only the shop's own reads (lib/db.ts sql(): the stored menu and the till's heartbeat, the live ones of 5 Dec 2026)
  * come from a second, in-process PGlite. PGlite is ONE session: its wire server holds every other connection while one
@@ -36,6 +40,30 @@ vi.mock('@/lib/db', async (importOriginal) => ({
 const REVIEW = '+923990000001';
 const CUSTOMER = '+923990000002';
 const SHOP_NUMBER_ID = 'shop-number-test';
+
+/** cloudflare/worker.mjs's request scope: lib/db.ts takes this request's pools from it. */
+type Pools = Map<string, { end: (o?: { timeout?: number }) => Promise<void> }>;
+let current: { pools: Pools } | null = null;
+(globalThis as unknown as Record<symbol, unknown>)[Symbol.for('site.request-scope')] = { getStore: () => current ?? undefined };
+
+/** `work` as one Worker request: a pool of its own, ended after. Within 20 s, or it fails. */
+async function inRequest<T>(work: () => Promise<T>, what = 'the request'): Promise<T> {
+  const mine = { pools: new Map() as Pools };
+  current = mine;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${what} did not answer within 20 s`)), 20_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    current = null;
+    await Promise.all([...mine.pools.values()].map((pool) => pool.end({ timeout: 1 })));
+  }
+}
 
 let pg: PGlite;
 let wire: PGLiteSocketServer;
@@ -87,8 +115,10 @@ async function call(method: 'GET' | 'POST' | 'DELETE', path: string, init: { tok
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const res = await route[method](req, { params: { path: path.split('/') } });
-  return { status: res.status, json: (await res.json()) as Json };
+  return inRequest(async () => {
+    const res = await route[method](req, { params: { path: path.split('/') } });
+    return { status: res.status, json: (await res.json()) as Json };
+  }, `${method} ${path}`);
 }
 
 /** Signs a phone in as the app does: start, then (a customer) the WhatsApp text, then check. */
@@ -97,14 +127,14 @@ async function signIn(phone: string): Promise<string> {
   expect(start.status, JSON.stringify(start.json)).toBe(200);
   const { challengeId, code } = start.json.data as { challengeId: string; code: string };
   if (phone !== REVIEW) {
-    const caught = await login.appLoginMessage({
+    const caught = await inRequest(() => login.appLoginMessage({
       phoneNumberId: SHOP_NUMBER_ID,
       waId: phone.slice(1),
       profileName: 'Wire Test',
       kind: 'text',
       at: new Date(),
       text: code,
-    });
+    }), 'the WhatsApp sign-in message');
     expect(caught).toBe(true);
   }
   const check = await call('GET', `auth/check/${challengeId}`);
@@ -165,13 +195,13 @@ describe('the app API through the real postgres.js and a wire-protocol Postgres'
     expect((await call('GET', `orders/${orderId}`, { token })).status).toBe(200);
 
     const errors = vi.spyOn(console, 'error');
-    await hook.rewardsOnTillStatus(orderId, 'delivered');
+    await inRequest(() => hook.rewardsOnTillStatus(orderId, 'delivered'), 'the till’s hook');
     expect(errors.mock.calls.filter((c) => String(c[0]).includes('status hook failed'))).toEqual([]);
     expect(await rows(`SELECT (delivered_at IS NOT NULL) AS done FROM rw_app_orders WHERE order_id = $1`, [orderId])).toEqual([{ done: true }]);
     errors.mockRestore();
   });
 
-  it('a transaction that throws keeps nothing, and the pool goes on working', async () => {
+  it('a transaction that throws keeps nothing, and the pool goes on working', () => inRequest(async () => {
     const db = context.rewardsDb();
     const before = await rows(`SELECT count(*)::int AS n FROM rw_schema_version`);
     await expect(
@@ -186,9 +216,9 @@ describe('the app API through the real postgres.js and a wire-protocol Postgres'
       await db.tx(async (tx) => tx.query(`SELECT 1 AS one`));
       await db.query(`SELECT 2 AS two`);
     }
-  });
+  }));
 
-  it('an error caught inside the work still fails the transaction (Postgres turns that COMMIT into ROLLBACK)', async () => {
+  it('an error caught inside the work still fails the transaction (Postgres turns that COMMIT into ROLLBACK)', () => inRequest(async () => {
     const db = context.rewardsDb();
     await expect(
       db.tx(async (tx) => {
@@ -198,10 +228,36 @@ describe('the app API through the real postgres.js and a wire-protocol Postgres'
       }),
     ).rejects.toThrow(/not committed/);
     expect(await rows(`SELECT count(*)::int AS n FROM rw_schema_version WHERE version = 98`)).toEqual([{ n: 0 }]);
+  }));
+
+  it('a sign-in whose transaction is the request’s first use of the database (the schema check already cached) answers', async () => {
+    // The schema check is cached by now: each auth/start opens with its transaction, on a pool with nothing open.
+    for (let i = 0; i < 3; i += 1) {
+      const start = await call('POST', 'auth/start', { body: { phone: CUSTOMER } });
+      expect(start.status, JSON.stringify(start.json)).toBe(200);
+    }
+    // And the WhatsApp text, whose transaction is likewise its request's first use of the database.
+    const start = await call('POST', 'auth/start', { body: { phone: CUSTOMER } });
+    const { code } = start.json.data as { code: string };
+    const caught = await inRequest(
+      () => login.appLoginMessage({ phoneNumberId: SHOP_NUMBER_ID, waId: CUSTOMER.slice(1), profileName: 'Wire Test', kind: 'text', at: new Date(), text: code }),
+      'the WhatsApp sign-in message',
+    );
+    expect(caught).toBe(true);
   });
 
+  it('a transaction more than 2 s after the request’s last query (its pool’s connection closed), and one beside a query', () =>
+    inRequest(async () => {
+      const db = context.rewardsDb();
+      await db.query(`SELECT 1 AS one`);
+      await new Promise((r) => setTimeout(r, 2_500));
+      expect(await db.tx(async (tx) => tx.query<{ two: number }>(`SELECT 2 AS two`))).toEqual([{ two: 2 }]);
+      const [plain, inTx] = await Promise.all([db.query(`SELECT 3 AS three`), db.tx(async (tx) => tx.query(`SELECT 4 AS four`))]);
+      expect([plain, inTx]).toEqual([[{ three: 3 }], [{ four: 4 }]]);
+    }));
+
   it('the nightly job’s batches run through the same client', async () => {
-    const summary = await nightly.runRewardsNightly({ bucket: null, budgetMs: 20_000 });
+    const summary = await inRequest(() => nightly.runRewardsNightly({ bucket: null, budgetMs: 15_000 }), 'the nightly job');
     expect(summary.nightly).toMatchObject({ ok: true });
   });
 });

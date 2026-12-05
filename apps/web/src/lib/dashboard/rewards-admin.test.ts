@@ -23,20 +23,27 @@ vi.mock('@/lib/db', () => {
     // The Neon client is a tagged template returning rows; PGlite takes $n params.
     sql: () => (strings: TemplateStringsArray, ...values: unknown[]) =>
       run(db.pg, strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values),
-    // postgres.js as lib/rewards/context.ts uses it: unsafe(text, params), and reserve() for a transaction's
-    // BEGIN … COMMIT (PGlite is one session, so the reserved connection is that session; COMMIT answers its tag).
-    pgClient: () => ({
-      unsafe: (text: string, params: unknown[] = []) => run(db.pg, text, params),
-      reserve: async () => ({
-        unsafe: async (text: string, params: unknown[] = []): Promise<unknown[]> => {
-          if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text)) {
-            await db.pg.exec(text);
-            return Object.assign([], { command: text });
-          }
-          return run(db.pg, text, params);
-        },
-        release: () => undefined,
-      }),
+    // postgres.js as lib/rewards/context.ts uses it: the pool's unsafe(text, params), and a transaction's own
+    // one-connection client for BEGIN … COMMIT (PGlite is one session, so that connection is that session; COMMIT
+    // answers its tag). A statement runs once execute() hands it over, as in postgres.js.
+    pgClient: () => ({ unsafe: (text: string, params: unknown[] = []) => run(db.pg, text, params) }),
+    pgTransactionClient: () => ({
+      unsafe: (text: string, params: unknown[] = []) => {
+        let started: Rows | null = null;
+        const go = (): Rows =>
+          (started ??= /^(BEGIN|COMMIT|ROLLBACK)$/.test(text)
+            ? db.pg.exec(text).then(() => Object.assign([], { command: text }))
+            : run(db.pg, text, params));
+        const query = {
+          execute: () => {
+            void go().catch(() => undefined);
+            return query;
+          },
+          then: (ok?: (rows: unknown[]) => unknown, bad?: (e: unknown) => unknown) => go().then(ok, bad),
+        };
+        return query;
+      },
+      end: async () => undefined,
     }),
   };
 });

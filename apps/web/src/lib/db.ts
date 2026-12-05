@@ -74,24 +74,41 @@ const passText = (value: unknown) => (typeof value === 'string' ? value : String
 
 /**
  * The raw postgres.js client behind sql() for a TCP database: the SAME pool sql() uses (this request's own on Workers,
- * the instance's elsewhere), with its options (prepare false, one statement at a time, at least 2 connections), never a
- * second pool. For code that needs what sql() does not offer: transactions (BEGIN … COMMIT on a `reserve()`d connection;
- * never postgres.js's `begin`, which never takes its connection under max_pipeline 0: lib/rewards/context.ts
- * inTransaction) and `unsafe(text, values)` with the rewards app's own value handling (lib/rewards/context.ts). Values
- * go to it as they are, not through asText.
+ * the instance's elsewhere), with its options (prepare false, one statement at a time), never a second pool. For code
+ * that needs `unsafe(text, values)` with its own value handling (lib/rewards/context.ts); values go to it as they are,
+ * not through asText. Transactions never run on it: pgTransactionClient.
  *
- * At least 2 connections, because a rewards transaction holds one while the shop's own reads (the menu, the
- * heartbeat) run on the other. Throws under the Neon HTTP driver (a Neon address, the dev stand-in): it has no
- * connection to hold a transaction on.
+ * Throws under the Neon HTTP driver (a Neon address, the dev stand-in), which has no connection for a transaction.
  */
 export function pgClient(): postgres.Sql {
+  const url = tcpUrl('pgClient()');
+  logRegionsOnce(url);
+  return poolFor(url);
+}
+
+/**
+ * A client of its own with ONE connection, for one transaction (BEGIN … COMMIT, lib/rewards/context.ts inTransaction):
+ * the pool's options (prepare false, one statement at a time, the same value types, TLS), no type lookup and no idle
+ * timeout. The caller ends it (`end()`); `onclose` runs when its connection closes, for whatever reason.
+ *
+ * Not the pool's `reserve()`, and never postgres.js's own `begin` (found before launch, 6 Dec 2026). With one
+ * statement at a time (max_pipeline 0), postgres.js 3.4.9's begin never takes its connection (UNSAFE_TRANSACTION, or
+ * a crash at max 1). Its reserve() never answers when it has to open the connection and no types are looked up (the
+ * Workers pools: reproduced against the test database), and on a connection that broke it writes the next statement
+ * to a dead socket and never answers.
+ */
+export function pgTransactionClient(onclose: () => void): postgres.Sql {
+  return postgresClient(tcpUrl('pgTransactionClient()'), { max: 1, fetchTypes: false, idleTimeout: 0, onclose });
+}
+
+/** DATABASE_URL when it is a TCP Postgres (postgres.js); throws for none, and for the Neon HTTP driver. */
+function tcpUrl(caller: string): string {
   const url = process.env['DATABASE_URL'];
   if (!url) throw new Error('DATABASE_URL is not configured');
   if (usesNeonDriver(url)) {
-    throw new Error('pgClient() needs a TCP Postgres (postgres.js); this DATABASE_URL uses the Neon HTTP driver, which has no transactions');
+    throw new Error(`${caller} needs a TCP Postgres (postgres.js); this DATABASE_URL uses the Neon HTTP driver, which has no transactions`);
   }
-  logRegionsOnce(url);
-  return poolFor(url);
+  return url;
 }
 
 function tcpClient(url: string): NeonQueryFunction<false, false> {
@@ -116,50 +133,64 @@ function poolFor(url: string): postgres.Sql {
   const owner = perRequest ?? pools;
   let pool = owner.get(url);
   if (!pool) {
-    const address = new URL(url);
-    const host = address.hostname;
-    // Without its ?…: words there for libpq or Prisma (sslmode, channel_binding — in every Neon address —,
-    // pgbouncer) are not Postgres settings, and postgres.js would send each to the server as one, which refuses
-    // the login. TLS is set below instead.
-    address.search = '';
-    pool = postgres(address.toString(), {
-      // Supabase's transaction pooler (port 6543) hands each statement to any
-      // server connection, so a prepared statement would not be there next time.
-      prepare: false,
-      ...ONE_STATEMENT_AT_A_TIME,
+    pool = postgresClient(url, {
       // A request's own pool (Workers) is small and short-lived, and looks up no types on connecting: it connects
       // on every request, and the types below cover every array the website reads (db-driver.test.ts).
       max: perRequest ? 2 : 5,
-      fetch_types: !perRequest,
+      fetchTypes: !perRequest,
       // Let go of idle connections, so a sleeping function instance holds none.
-      idle_timeout: perRequest ? 2 : 20,
-      connect_timeout: 10,
-      // On Workers the database is reached through Cloudflare's Hyperdrive (….hyperdrive.local, inside Cloudflare):
-      // plain TCP to it, and Hyperdrive encrypts on to Supabase, whose certificate (Supabase's own root CA) a
-      // Worker's TLS will not accept.
-      ssl: host === 'localhost' || host === '127.0.0.1' || host.endsWith('.hyperdrive.local') ? false : 'require',
-      // postgres.js encodes a value by the type Postgres expects: JSON text
-      // would be JSON-encoded again (the website sends ${JSON.stringify(x)}::jsonb
-      // everywhere), 'false' would become 't'. Parsing stays postgres.js's own,
-      // which gives what the Neon driver gives (db-driver.test.ts).
-      types: {
-        bool: { to: 16, from: [16], serialize: passText, parse: (x: string) => x === 't' },
-        bytea: { to: 17, from: [17], serialize: passText, parse: (x: string) => Buffer.from(x.slice(2), 'hex') },
-        json: { to: 114, from: [114, 3802], serialize: passText, parse: (x: string) => JSON.parse(x) as unknown },
-        date: { to: 1184, from: [1082, 1114, 1184], serialize: passText, parse: (x: string) => new Date(x) },
-        // Arrays too: postgres.js's own reader takes a NULL element for the text "NULL".
-        textArray: { to: 1009, from: [1009, 1015, 1016, 2951], serialize: passText, parse: (x: string) => arrayOf(x, (s) => s) },
-        intArray: { to: 1007, from: [1005, 1007], serialize: passText, parse: (x: string) => arrayOf(x, Number) },
-        boolArray: { to: 1000, from: [1000], serialize: passText, parse: (x: string) => arrayOf(x, (s) => s === 't') },
-        dateArray: { to: 1185, from: [1115, 1182, 1185], serialize: passText, parse: (x: string) => arrayOf(x, (s) => new Date(s)) },
-        jsonArray: { to: 3807, from: [199, 3807], serialize: passText, parse: (x: string) => arrayOf(x, (s) => JSON.parse(s) as unknown) },
-      },
-      // Notices (e.g. "relation already exists, skipping" from CREATE … IF NOT EXISTS) are not errors.
-      onnotice: () => undefined,
+      idleTimeout: perRequest ? 2 : 20,
     });
     owner.set(url, pool);
   }
   return pool;
+}
+
+/** A postgres.js client for `url` with the website's options; `shape` is what a pool and a transaction's differ in. */
+function postgresClient(
+  url: string,
+  shape: { max: number; fetchTypes: boolean; idleTimeout: number; onclose?: () => void },
+): postgres.Sql {
+  const address = new URL(url);
+  const host = address.hostname;
+  // Without its ?…: words there for libpq or Prisma (sslmode, channel_binding — in every Neon address —,
+  // pgbouncer) are not Postgres settings, and postgres.js would send each to the server as one, which refuses
+  // the login. TLS is set below instead.
+  address.search = '';
+  const onclose = shape.onclose;
+  return postgres(address.toString(), {
+    // Supabase's transaction pooler (port 6543) hands each statement to any
+    // server connection, so a prepared statement would not be there next time.
+    prepare: false,
+    ...ONE_STATEMENT_AT_A_TIME,
+    max: shape.max,
+    fetch_types: shape.fetchTypes,
+    idle_timeout: shape.idleTimeout,
+    connect_timeout: 10,
+    ...(onclose ? { onclose: () => onclose() } : {}),
+    // On Workers the database is reached through Cloudflare's Hyperdrive (….hyperdrive.local, inside Cloudflare):
+    // plain TCP to it, and Hyperdrive encrypts on to Supabase, whose certificate (Supabase's own root CA) a
+    // Worker's TLS will not accept.
+    ssl: host === 'localhost' || host === '127.0.0.1' || host.endsWith('.hyperdrive.local') ? false : 'require',
+    // postgres.js encodes a value by the type Postgres expects: JSON text
+    // would be JSON-encoded again (the website sends ${JSON.stringify(x)}::jsonb
+    // everywhere), 'false' would become 't'. Parsing stays postgres.js's own,
+    // which gives what the Neon driver gives (db-driver.test.ts).
+    types: {
+      bool: { to: 16, from: [16], serialize: passText, parse: (x: string) => x === 't' },
+      bytea: { to: 17, from: [17], serialize: passText, parse: (x: string) => Buffer.from(x.slice(2), 'hex') },
+      json: { to: 114, from: [114, 3802], serialize: passText, parse: (x: string) => JSON.parse(x) as unknown },
+      date: { to: 1184, from: [1082, 1114, 1184], serialize: passText, parse: (x: string) => new Date(x) },
+      // Arrays too: postgres.js's own reader takes a NULL element for the text "NULL".
+      textArray: { to: 1009, from: [1009, 1015, 1016, 2951], serialize: passText, parse: (x: string) => arrayOf(x, (s) => s) },
+      intArray: { to: 1007, from: [1005, 1007], serialize: passText, parse: (x: string) => arrayOf(x, Number) },
+      boolArray: { to: 1000, from: [1000], serialize: passText, parse: (x: string) => arrayOf(x, (s) => s === 't') },
+      dateArray: { to: 1185, from: [1115, 1182, 1185], serialize: passText, parse: (x: string) => arrayOf(x, (s) => new Date(s)) },
+      jsonArray: { to: 3807, from: [199, 3807], serialize: passText, parse: (x: string) => arrayOf(x, (s) => JSON.parse(s) as unknown) },
+    },
+    // Notices (e.g. "relation already exists, skipping" from CREATE … IF NOT EXISTS) are not errors.
+    onnotice: () => undefined,
+  });
 }
 
 /**
