@@ -87,7 +87,7 @@ describe('runRewardsNightly', () => {
     const summary = await runRewardsNightly({ db: pgliteDb(bare), bucket, now: NOW, log: () => undefined });
     expect(summary.nightly).toEqual({ ok: false, error: 'unavailable' });
     expect(summary.export).toEqual({ ok: false, error: 'unavailable' });
-    expect(summary.cleanup).toEqual({ ok: true, deleted: 0, days: [] });
+    expect(summary.cleanup).toEqual({ ok: false, error: 'kept every export: none complete tonight' });
     expect(objects.size).toBe(0);
     expect(log.error).toHaveBeenCalledTimes(1);
   });
@@ -139,6 +139,16 @@ describe('runRewardsNightly', () => {
       expect(left).toContain(kept);
     }
     expect(exportDay(NOW)).toBe('2026-12-05');
+  });
+
+  it('when tonight’s export fails, no old export is deleted (nights of failures never leave no backup at all)', async () => {
+    quiet();
+    const { bucket, objects } = memoryBucket();
+    await bucket.put('rewards-export/2026-10-01/manifest.json', '{}'); // well past the kept days
+    const summary = await runRewardsNightly({ db: pgliteDb(bare), bucket, now: NOW, log: () => undefined });
+    expect(summary.export.ok).toBe(false); // the tables are missing
+    expect(summary.cleanup).toEqual({ ok: false, error: 'kept every export: none complete tonight' });
+    expect([...objects.keys()]).toEqual(['rewards-export/2026-10-01/manifest.json']);
   });
 
   it('without a bucket (off Cloudflare) the batches still run and the export says why it did not', async () => {

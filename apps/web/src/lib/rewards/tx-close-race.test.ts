@@ -117,7 +117,7 @@ function fakeSocket(): FakeSocket {
 vi.mock('@/lib/db', () => ({
   pgClient: () => ({ unsafe: () => Promise.resolve([]) }),
   // lib/db.ts pgTransactionClient's options, over the in-memory socket.
-  pgTransactionClient: (onclose: () => void) => {
+  pgTransactionClient: (onclose: () => void, idleTimeout: number) => {
     const real = postgres('postgres://wire@socket.invalid:5432/test', {
       socket: () => fakeSocket() as never,
       ssl: false,
@@ -125,7 +125,7 @@ vi.mock('@/lib/db', () => ({
       max_pipeline: 0,
       max: 1,
       fetch_types: false,
-      idle_timeout: 0,
+      idle_timeout: idleTimeout,
       connect_timeout: 5,
       onclose: () => onclose(),
       onnotice: () => undefined,
@@ -198,7 +198,7 @@ describe('a transaction that cannot finish', () => {
   it('a server that closes every connection during startup: the deadline fails BEGIN, and the reconnecting stops', async () => {
     server.finDuringStartup = true;
     const started = Date.now();
-    await expect(work(rewardsDb({ txDeadlineMs: 200 }))).rejects.toMatchObject({ code: 'CONNECTION_DESTROYED' });
+    await expect(work(rewardsDb({ txDeadlineMs: 200 }))).rejects.toMatchObject({ code: 'TX_DEADLINE' });
     expect(Date.now() - started).toBeLessThan(3_000);
     expect(server.log).toEqual([]);
     expect(server.sockets).toBeGreaterThan(1); // postgres.js did keep reconnecting
@@ -210,7 +210,7 @@ describe('a transaction that cannot finish', () => {
 
   it('a statement the server never answers: past the deadline the client is destroyed, and nothing more is sent', async () => {
     server.stallDuring = 'INSERT A';
-    await expect(work(rewardsDb({ txDeadlineMs: 200 }))).rejects.toMatchObject({ code: 'CONNECTION_DESTROYED' });
+    await expect(work(rewardsDb({ txDeadlineMs: 200 }))).rejects.toMatchObject({ code: 'TX_DEADLINE' });
     expect(server.log).toEqual(['conn 1: BEGIN', 'conn 1: INSERT A']);
     expect(server.sockets).toBe(1);
   });

@@ -93,7 +93,10 @@ function asPgText(value: unknown): string | null {
 
 type Unsafe = Pick<postgres.Sql, 'unsafe'>;
 
-/** What a transaction is given (lib/db.ts pgTransactionClient): a client of its own with one connection. */
+/**
+ * What a transaction is given (lib/db.ts pgTransactionClient): a client of its own with one connection, whose idle
+ * timeout outlasts the transaction's deadline.
+ */
 type TxClient = Pick<postgres.Sql, 'unsafe' | 'end'>;
 type OpenTx = (onclose: () => void) => TxClient;
 
@@ -101,12 +104,19 @@ type OpenTx = (onclose: () => void) => TxClient;
 type TxRows = readonly object[] & { command?: string };
 
 /**
- * How long one transaction may take, from opening its connection to COMMIT, before its client is destroyed and the
- * transaction fails (Postgres rolls back what it had). Rewards transactions take milliseconds; this is for a
- * connection that never comes up (postgres.js reconnects for ever when the server closes it during startup) or a
- * statement that never answers, either of which would otherwise hold the request until the Worker is killed.
+ * How long one transaction may take, from opening its connection to COMMIT, before it fails (TX_DEADLINE) and its
+ * client is destroyed (Postgres rolls back what it had). Rewards transactions take milliseconds; this is for a
+ * connection that never comes up (postgres.js reconnects for ever when the server closes it during startup), a
+ * statement that never answers, or work inside the transaction waiting on something else (the shop's menu read
+ * through the request's pool), any of which would otherwise hold the request until the Worker is killed. A COMMIT
+ * the deadline interrupts may still have been kept; every rewards write is idempotent, so the retry is safe.
  */
 export const TX_DEADLINE_MS = 15_000;
+
+/** The transaction client's idle timeout (seconds) for a deadline: always longer (lib/db.ts pgTransactionClient). */
+export function txIdleSeconds(deadlineMs: number): number {
+  return Math.ceil(deadlineMs / 1000) + 1;
+}
 
 /**
  * postgres.js's client as the rewards server's PostgresJsLike, every value sent as text (as sql() sends them). A
@@ -142,8 +152,9 @@ function asPostgresJsLike(client: Unsafe, openTx: OpenTx | null, deadlineMs: num
  * - an error postgres.js raised itself (no `severity`: the connection broke) counts as closed, even without the close.
  *
  * Once `fn` has finished (ROLLBACK or COMMIT queued), a statement it still sends (a branch it did not wait for) fails
- * unsent: after ROLLBACK it would run on its own and be kept. Past `deadlineMs` the client is destroyed, which fails
- * the statement in flight (TX_DEADLINE_MS says why).
+ * unsent: after ROLLBACK it would run on its own and be kept. Past `deadlineMs` the transaction fails at once with
+ * TX_DEADLINE, whatever `fn` is waiting on, and the client is destroyed, which fails the statement in flight; `fn`,
+ * if it goes on, can send nothing more (TX_DEADLINE_MS says why).
  */
 async function inTransaction<T>(
   openTx: OpenTx,
@@ -156,10 +167,15 @@ async function inTransaction<T>(
   const client = openTx(() => {
     closed = true;
   });
+  let expire!: (e: Error) => void;
+  const expired = new Promise<never>((_, reject) => (expire = reject));
+  expired.catch(() => undefined); // only ever waited on in a race with the work
   const deadline = setTimeout(() => {
     closed = true;
+    expire(Object.assign(new Error(`rewards: the transaction ran past its ${deadlineMs} ms deadline`), { code: 'TX_DEADLINE' }));
     client.end({ timeout: 0 }).catch(() => undefined);
   }, deadlineMs);
+  const bounded = <X>(work: Promise<X>): Promise<X> => Promise.race([work, expired]);
   let previous: Promise<unknown> = Promise.resolve();
   const run = (text: string, params: unknown[] = []): Promise<TxRows> => {
     const turn = previous.then((): PromiseLike<TxRows> => {
@@ -179,21 +195,20 @@ async function inTransaction<T>(
       ? Promise.reject(new Error('rewards: a statement sent after its transaction ended (never run on its own)'))
       : run(text, params);
   try {
-    await run('BEGIN');
+    await bounded(run('BEGIN'));
     let result: T;
     try {
-      result = await fn(send);
+      result = await bounded(fn(send));
     } catch (e) {
       finished = true;
-      await run('ROLLBACK').catch(() => undefined);
+      await bounded(run('ROLLBACK')).catch(() => undefined);
       throw e;
     }
     finished = true;
-    const done = await run('COMMIT');
+    const done = await bounded(run('COMMIT'));
     if (done.command !== 'COMMIT') throw new Error(`rewards: the transaction was not committed (${done.command ?? 'no answer'})`);
     return result;
   } finally {
-    finished = true;
     clearTimeout(deadline);
     // Its socket closed before the next transaction opens one (a Worker request may hold only six at once); a
     // connection that already closed or failed has nothing to wait for.
@@ -252,7 +267,7 @@ export function rewardsDb(options: { txDeadlineMs?: number } = {}): Db {
       console.error('rewards database unavailable (503):', e instanceof Error ? e.message : 'no client');
       throw new HandlerError('unavailable', UNAVAILABLE_MESSAGE);
     }
-    db = postgresJsDb(asPostgresJsLike(client, (onclose) => pgTransactionClient(onclose), deadlineMs));
+    db = postgresJsDb(asPostgresJsLike(client, (onclose) => pgTransactionClient(onclose, txIdleSeconds(deadlineMs)), deadlineMs));
     return db;
   };
   return {

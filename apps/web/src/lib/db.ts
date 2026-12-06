@@ -88,8 +88,12 @@ export function pgClient(): postgres.Sql {
 
 /**
  * A client of its own with ONE connection, for one transaction (BEGIN … COMMIT, lib/rewards/context.ts inTransaction):
- * the pool's options (prepare false, one statement at a time, the same value types, TLS), no type lookup and no idle
- * timeout. The caller ends it (`end()`); `onclose` runs when its connection closes, for whatever reason.
+ * the pool's options (prepare false, one statement at a time, the same value types, TLS) and no type lookup. The caller
+ * ends it (`end()`); `onclose` runs when its connection closes, for whatever reason.
+ *
+ * `idleTimeout` (seconds) must be longer than the transaction's own deadline, so it never closes a transaction's
+ * connection itself: it is there for the connection postgres.js may still open after the client was destroyed (a
+ * reconnect it had already scheduled, which terminate() does not cancel), which nothing else would ever close.
  *
  * Not the pool's `reserve()`, and never postgres.js's own `begin` (found before launch, 6 Dec 2026). With one
  * statement at a time (max_pipeline 0), postgres.js 3.4.9's begin never takes its connection (UNSAFE_TRANSACTION, or
@@ -97,8 +101,8 @@ export function pgClient(): postgres.Sql {
  * Workers pools: reproduced against the test database), and on a connection that broke it writes the next statement
  * to a dead socket and never answers.
  */
-export function pgTransactionClient(onclose: () => void): postgres.Sql {
-  return postgresClient(tcpUrl('pgTransactionClient()'), { max: 1, fetchTypes: false, idleTimeout: 0, onclose });
+export function pgTransactionClient(onclose: () => void, idleTimeout: number): postgres.Sql {
+  return postgresClient(tcpUrl('pgTransactionClient()'), { max: 1, fetchTypes: false, idleTimeout, onclose });
 }
 
 /** DATABASE_URL when it is a TCP Postgres (postgres.js); throws for none, and for the Neon HTTP driver. */

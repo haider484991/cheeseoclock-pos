@@ -15,6 +15,8 @@ const client = vi.hoisted(() => ({
   ended: 0,
   /** The timeout each end() was given (0: destroy at once). */
   endTimeouts: [] as Array<number | undefined>,
+  /** The idle timeout (seconds) each transaction client was opened with. */
+  idleTimeouts: [] as number[],
   /** Statements handed to a transaction's client while another of its statements had not answered yet. */
   overlapped: 0,
   /** What COMMIT answers (Postgres answers ROLLBACK when the transaction had failed). */
@@ -44,8 +46,9 @@ vi.mock('@/lib/db', () => {
   };
   // A transaction's own one-connection client, shaped as postgres.js 3.4.9's: execute() routes the statement through
   // query.handler a microtask later (Query.handle's `await 1`), and query.reject fails it.
-  const txClient = (onclose: () => void) => {
+  const txClient = (onclose: () => void, idleTimeout: number) => {
     client.opened += 1;
+    client.idleTimeouts.push(idleTimeout);
     let running = 0;
     const inflight = new Set<(e: unknown) => void>();
     return {
@@ -113,7 +116,8 @@ vi.mock('@/lib/db', () => {
   };
 });
 
-const { appContext, bearerToken, clientIp, dashboardOwnerContext, DEFAULT_REFERRAL_BASE, rewardsConfig, rewardsDb } = await import('./context');
+const { appContext, bearerToken, clientIp, dashboardOwnerContext, DEFAULT_REFERRAL_BASE, rewardsConfig, rewardsDb, TX_DEADLINE_MS, txIdleSeconds } =
+  await import('./context');
 
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -126,6 +130,7 @@ beforeEach(() => {
   client.opened = 0;
   client.ended = 0;
   client.endTimeouts = [];
+  client.idleTimeouts = [];
   client.overlapped = 0;
   client.commitAnswer = 'COMMIT';
   client.dropDuring = null;
@@ -211,6 +216,9 @@ describe('rewardsDb', () => {
     expect(client.calls[2]!.params).toEqual(['4']);
     expect([client.opened, client.ended]).toEqual([1, 1]);
     expect(client.endTimeouts).toEqual([1]); // a healthy connection says goodbye
+    expect(client.idleTimeouts).toEqual([16]); // longer than the 15 s deadline: never closes a transaction itself
+    expect(TX_DEADLINE_MS).toBe(15_000);
+    expect(txIdleSeconds(200)).toBe(2);
   });
 
   it('hands the transaction’s statements over one at a time, even when the work sends two at once', async () => {
@@ -291,10 +299,31 @@ describe('rewardsDb', () => {
     client.hangDuring = 'INSERT 1';
     const started = Date.now();
     await expect(rewardsDb({ txDeadlineMs: 30 }).tx(async (tx) => tx.query('INSERT 1'))).rejects.toMatchObject({
-      code: 'CONNECTION_DESTROYED',
+      code: 'TX_DEADLINE',
     });
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']);
+    expect(client.endTimeouts).toEqual([0, 0]);
+  });
+
+  it('work waiting on something else (not its own statement) past the deadline: the transaction fails at the deadline all the same, and the work can send nothing more', async () => {
+    let release!: () => void;
+    const elsewhere = new Promise<void>((r) => (release = r)); // the shop's menu through the request pool, say
+    let after: Promise<unknown> | undefined;
+    const started = Date.now();
+    await expect(
+      rewardsDb({ txDeadlineMs: 30 }).tx(async (tx) => {
+        await tx.query('INSERT 1');
+        await elsewhere;
+        after = tx.query('INSERT 2').then(() => 'ran', (e: unknown) => e);
+        await after;
+      }),
+    ).rejects.toMatchObject({ code: 'TX_DEADLINE' });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(await after).toMatchObject({ message: expect.stringMatching(/after its transaction ended/) });
+    expect(client.calls.map((c) => c.text)).toEqual(['BEGIN', 'INSERT 1']); // no ROLLBACK on a destroyed client either
     expect(client.endTimeouts).toEqual([0, 0]);
   });
 

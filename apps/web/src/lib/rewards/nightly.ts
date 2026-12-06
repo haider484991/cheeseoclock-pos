@@ -32,6 +32,11 @@ import { jobLog, rewardsDb } from './context';
 
 export const REWARDS_EXPORT_PREFIX = 'rewards-export/';
 export const REWARDS_EXPORT_KEEP_DAYS = 30;
+/**
+ * The export's transaction deadline: it reads every rewards table in one snapshot, the one transaction whose time
+ * grows with the data (the request transactions keep context.ts TX_DEADLINE_MS). Inside the cron's 15 minutes.
+ */
+export const REWARDS_EXPORT_TX_DEADLINE_MS = 120_000;
 /** Wall time the customer batches may take; the export and the clean-up follow inside the cron's limits. */
 const NIGHTLY_BUDGET_MS = 15_000;
 const R2_DELETE_BATCH = 1000;
@@ -126,7 +131,10 @@ async function writeExport(db: Db, bucket: R2BucketLike, now: Date): Promise<Rew
   return { ok: true, date, complete: taken.complete, written, skipped };
 }
 
-/** Deletes every export day older than the kept days (by the date in its folder name). */
+/**
+ * Deletes every export day older than the kept days (by the date in its folder name). Runs only after tonight's export
+ * was written complete, so exports failing night after night never delete the last good ones.
+ */
 async function cleanOld(bucket: R2BucketLike, now: Date): Promise<RewardsNightlySummary['cleanup']> {
   const oldest = exportDay(new Date(now.getTime() - REWARDS_EXPORT_KEEP_DAYS * DAY_MS));
   const doomed: string[] = [];
@@ -151,6 +159,7 @@ async function cleanOld(bucket: R2BucketLike, now: Date): Promise<RewardsNightly
 export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<RewardsNightlySummary> {
   const now = deps.now ?? new Date();
   const db = deps.db ?? rewardsDb();
+  const exportDb = deps.db ?? rewardsDb({ txDeadlineMs: REWARDS_EXPORT_TX_DEADLINE_MS });
   const bucket = deps.bucket !== undefined ? deps.bucket : rewardsExportBucket();
   const log = deps.log ?? jobLog('nightly');
 
@@ -183,7 +192,7 @@ export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<
     exported = { ok: false, error: 'no bucket' };
   } else {
     try {
-      exported = await writeExport(db, bucket, now);
+      exported = await writeExport(exportDb, bucket, now);
     } catch (e) {
       exported = { ok: false, error: why(e) };
     }
@@ -192,6 +201,8 @@ export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<
   let cleanup: RewardsNightlySummary['cleanup'];
   if (bucket === null) {
     cleanup = { ok: false, error: 'no bucket' };
+  } else if (!exported.ok || !exported.complete) {
+    cleanup = { ok: false, error: 'kept every export: none complete tonight' };
   } else {
     try {
       cleanup = await cleanOld(bucket, now);
