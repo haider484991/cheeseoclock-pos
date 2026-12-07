@@ -245,9 +245,10 @@ describe('the app API through the real postgres.js and a wire-protocol Postgres'
       expect(Number(web!['subtotal_cents']) - Number(web!['discount_cents']) + Number(web!['tax_cents']) - 30_000).toBe(quote.totalCents);
       expect(await available()).toBe(0);
 
-      // The till voids it (or refunds it in full): 'cancelled' gives the Cheese Cash back, once.
-      await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook');
-      await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook again');
+      // The till voids it (or refunds it in full): 'cancelled' gives the Cheese Cash back, once. Both say settled: the
+      // second (the till pushing a refund again after a 503 whose first try had in fact gone through) writes nothing.
+      expect(await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook')).toBe(true);
+      expect(await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook again')).toBe(true);
       expect(await available()).toBe(30_000);
     } finally {
       await rows(`UPDATE rw_settings SET settings = $1::jsonb WHERE branch_id = 'dha6'`, [JSON.stringify(saved!['settings'])]);

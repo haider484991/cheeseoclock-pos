@@ -22,7 +22,8 @@ const StatusSchema = z.object({
  * Delivered and cancelled are final: a later push (a refund after delivery, a
  * till replaying an old status) must not reopen or cancel an order the
  * customer already has. Those answer ok with updated:false so the till stops
- * pushing.
+ * pushing. One exception: a refund after delivery whose Cheese Cash could not
+ * be given back yet answers 503, so the till pushes it again.
  */
 export async function POST(
   req: Request,
@@ -50,10 +51,15 @@ export async function POST(
       }
       // A full refund after delivery (the till sends 'cancelled' for void and refunded): the customer's tracker stays
       // 'delivered', but an app order's Cheese Cash is settled as cancelled — what it spent comes back, its cashback
-      // and invite awards are taken back (APP CREDIT phase 2: the till never hands Cheese Cash back as money). Never
-      // throws; once only (the rewards server's own check); nothing happens for website orders.
+      // and invite awards are taken back (APP CREDIT phase 2: the till never hands Cheese Cash back as money). Once
+      // only (the rewards server's own check); nothing happens for website orders.
+      // Nothing else catches this one up: the order stays 'delivered', which the nightly reconcile never looks at
+      // again, and a till answered ok records the refund as told and never pushes it again. So when the rewards call
+      // failed (a database blip), the till hears 503: it records nothing and pushes the refund again on its next poll.
       if (found[0]!.status === 'delivered' && parsed.data.status === 'cancelled') {
-        await rewardsOnTillStatus(params.id, 'cancelled');
+        if (!(await rewardsOnTillStatus(params.id, 'cancelled'))) {
+          return Response.json({ ok: false, error: 'rewards_retry' }, { status: 503 });
+        }
       }
       return Response.json({ ok: true, data: { updated: false, finalStatus: found[0]!.status } });
     }

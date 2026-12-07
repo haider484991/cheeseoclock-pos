@@ -16,6 +16,8 @@ import {
   SPEND_TILL_READY,
   SPEND_TILL_WAITING,
   SPIN_LOCKED,
+  SPIN_NEEDS_SPEND,
+  SPIN_TILL_WAITING,
   actorWord,
   bpsToPercentText,
   centsToRupeesText,
@@ -30,6 +32,7 @@ import {
   rupeesToCents,
   settingsPatch,
   spendNote,
+  spinNote,
   turnsRewardsOn,
   valueAt,
   withValueAt,
@@ -100,6 +103,14 @@ describe('locked: Spin & Win only (a lawyer first)', () => {
     expect(spendNote(true)).toBe(SPEND_TILL_READY);
     expect(spendNote(false)).toBe(SPEND_TILL_WAITING);
     expect(SPEND_TILL_WAITING).toMatch(/till update/);
+  });
+
+  it('the Spin switch says what it waits for: its prizes are Cheese Cash, so the till must bill it and Spend be on', () => {
+    expect(spinNote(false, true)).toBe(SPIN_TILL_WAITING);
+    expect(spinNote(false, false)).toBe(SPIN_TILL_WAITING);
+    expect(spinNote(true, false)).toBe(SPIN_NEEDS_SPEND);
+    expect(spinNote(true, true)).toBeNull();
+    expect(SPIN_TILL_WAITING).toMatch(/till puts Cheese Cash on the bill/);
   });
 });
 

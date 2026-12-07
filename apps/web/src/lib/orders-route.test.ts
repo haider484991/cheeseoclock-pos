@@ -37,6 +37,10 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+// The rewards app's hook (lib/rewards/status-hook, tested in its own file) needs a TCP database these tests do not have:
+// here it answers as the rewards server would, settled (a website order has nothing to settle) unless a test says not.
+const rewards = vi.hoisted(() => ({ settled: true }));
+vi.mock('@/lib/rewards/status-hook', () => ({ rewardsOnTillStatus: async () => rewards.settled }));
 
 const orders = await import('@/app/api/orders/route');
 const bridgeStatus = await import('@/app/api/bridge/status/route');
@@ -433,6 +437,14 @@ describe('two tills and the order journey', () => {
     };
     expect((await push('out_for_delivery')).data).toEqual({ updated: true });
     expect((await push('delivered')).data).toEqual({ updated: true });
+    // A full refund whose Cheese Cash could not be settled yet (a database blip): refused, so the till pushes it
+    // again, and the customer's order is left as it was.
+    rewards.settled = false;
+    try {
+      expect(await push('cancelled')).toEqual({ ok: false, error: 'rewards_retry' });
+    } finally {
+      rewards.settled = true;
+    }
     expect((await push('cancelled')).data).toEqual({ updated: false, finalStatus: 'delivered' });
     expect((await push('delivered')).data).toEqual({ updated: true });
     const rows = (await db.pg.query(`SELECT status FROM web_orders WHERE id = $1`, [id])).rows as Array<{ status: string }>;

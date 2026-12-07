@@ -53,7 +53,8 @@ export function flagsOf(s: RewardSettings, spendAvailable = false): Flags {
     // be spent (launch decision D2), so it never promises money a customer cannot use.
     welcomeEnabled: s.welcomeEnabled && spendEnabled,
     referEnabled: s.referEnabled && spendEnabled,
-    spinEnabled: s.spinEnabled,
+    // A spin prize is Cheese Cash ending that night: the wheel runs only while it can be spent, never a dead prize.
+    spinEnabled: s.spinEnabled && spendEnabled,
     levelsEnabled: s.levelsEnabled,
   };
 }

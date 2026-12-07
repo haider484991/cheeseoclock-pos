@@ -1,6 +1,7 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import {
   drawSpin,
+  flagsOf,
   freshSpinPool,
   nextOpeningAt,
   SpinResultSchema,
@@ -82,7 +83,9 @@ async function poolLeft(db: Db, branchId: string, spinDay: string, drop: SpinDro
 export async function spinToday(ctx: HandlerContext): Promise<SpinTodayResponse> {
   const { customer } = await requireSession(ctx);
   const settings = await branchSettings(ctx);
-  const enabled = settings.rewardsEnabled && settings.spinEnabled;
+  // A prize is Cheese Cash ending that night, so the wheel is on only while it can be spent: the owner's spend switch
+  // AND the till billing it (the app's flags, flagsOf).
+  const enabled = flagsOf(settings, (await ctx.shop.storeStatus(ctx.now)).appCreditBilled).spinEnabled;
   const spinDay = spinDayKey(ctx.now);
   const drop = spinDropAt(ctx.now);
   const today = spinDay === null ? null : await spinOn(ctx.db, customer.id, spinDay);
@@ -111,12 +114,14 @@ export async function spin(ctx: HandlerContext, input: EndpointInput): Promise<S
   const session = await requireSession(ctx);
   const key = requireIdempotencyKey(input.idempotencyKey);
   const { now, config } = ctx;
+  // Read before the locked transaction so it stays short: whether the till bills Cheese Cash (see spinToday).
+  const { appCreditBilled } = await ctx.shop.storeStatus(now);
   return ctx.db.tx(async (db) => {
     const customer = await lockCustomer(db, session.customer.id);
     const repeat = await db.query('SELECT result FROM rw_spins WHERE customer_id = $1 AND idempotency_key = $2', [customer.id, key]);
     if (repeat[0]) return SpinResultSchema.parse(json(repeat[0].result));
     const settings = await loadSettings(db, config.branchId);
-    if (!settings.rewardsEnabled || !settings.spinEnabled) fail('spin_off', 'Spin & Win is off right now.');
+    if (!flagsOf(settings, appCreditBilled).spinEnabled) fail('spin_off', 'Spin & Win is off right now.');
     if (customer.isStaff) fail('spin_off', 'Spin & Win is not for staff accounts.');
     const spinDay = spinDayKey(now);
     const drop = spinDropAt(now);

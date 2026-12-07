@@ -14,6 +14,7 @@ import { money } from './format';
  * on can still be turned off. Spending Cheese Cash, the welcome gift, Refer & Earn and the sorry credit are the
  * owner's to switch (phase 2, APP CREDIT): the rewards server still lets customers spend only while the till bills
  * Cheese Cash on its own line, and refuses the three credit switches while Spend is off. The page says which (spendNote).
+ * Spin & Win prizes are Cheese Cash too: the wheel runs only while customers can spend them (spinNote).
  *
  * The levels carry the shop's menu names, so customers learn the menu: Crispy Signature, Cheesy Star, Crown Crust
  * (LEVEL_WORD). The keys stay cheddar, gouda and parmesan everywhere in code, the database and the API.
@@ -45,6 +46,12 @@ export const SPIN_LOCKED = 'Spin & Win stays off until a lawyer has checked it.'
 /** Under the Spend switch: whether the till that last beat bills Cheese Cash (APP CREDIT, phase 2). */
 export const SPEND_TILL_READY = 'The till puts Cheese Cash on the bill: customers can spend it while this is on.';
 export const SPEND_TILL_WAITING = 'Waiting for the till update: customers can spend it only once the till puts it on the bill.';
+/**
+ * Under the Spin switch while customers can't spend Cheese Cash: a spin prize is Cheese Cash for that night, so the
+ * rewards server runs the wheel only while Spend is on AND the till bills it (flagsOf).
+ */
+export const SPIN_TILL_WAITING = 'Spin & Win starts once the till puts Cheese Cash on the bill.';
+export const SPIN_NEEDS_SPEND = 'Its prizes are Cheese Cash: needs Spend on.';
 /** Under the switches whose credit is only any use on an order (the rewards server refuses them while Spend is off). */
 export const NEEDS_SPEND = 'Gives Cheese Cash for orders: needs Spend on.';
 
@@ -56,6 +63,12 @@ export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
 /** The line under the Spend switch: what the till that last beat can bill. */
 export function spendNote(tillBillsCredit: boolean): string {
   return tillBillsCredit ? SPEND_TILL_READY : SPEND_TILL_WAITING;
+}
+
+/** The line under the Spin switch, or null once customers can spend its prizes (the till bills them and Spend is on). */
+export function spinNote(tillBillsCredit: boolean, spendOn: boolean): string | null {
+  if (!tillBillsCredit) return SPIN_TILL_WAITING;
+  return spendOn ? null : SPIN_NEEDS_SPEND;
 }
 
 export const SETTING_GROUPS: readonly SettingGroup[] = [

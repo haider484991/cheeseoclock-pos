@@ -12,6 +12,7 @@ import {
   pathKey,
   settingsPatch,
   spendNote,
+  spinNote,
   turnsRewardsOn,
   valueAt,
   withValueAt,
@@ -24,7 +25,8 @@ import { DoneBox, ErrorBox, INPUT, LABEL, MainButton, PLAIN_BUTTON, postJson } f
  * Every rewards setting in plain words (lib/dashboard/rewards-form.ts), the owner's reason, and one Save. Only what
  * changed is sent (a group whole); the rewards server checks it all again and keeps a history row with the owner's
  * dashboard login. Switching rewards on asks first. Spin & Win is locked unless the Worker clears it; under the Spend switch, whether the
- * till bills Cheese Cash yet (`tillBillsCredit`, the till that last beat announced 'app_credit').
+ * till bills Cheese Cash yet (`tillBillsCredit`, the till that last beat announced 'app_credit'); under the Spin switch,
+ * what it still waits for (its prizes are Cheese Cash, so it runs only while customers can spend them).
  */
 
 const UNIT: Partial<Record<SettingField['kind'], string>> = {
@@ -139,6 +141,8 @@ export function SettingsForm({
               if (f.kind === 'switch') {
                 const on = switches[key] === true;
                 const disabled = locked !== null && !on;
+                // While the lawyer lock shows, that is the reason; once cleared and switched on, say what the wheel still waits for.
+                const spinWaits = key === 'spinEnabled' && !locked && on ? spinNote(tillBillsCredit, switches.spendEnabled === true) : null;
                 return (
                   <div key={key} className="flex items-start justify-between gap-3 rounded-xl border border-dash-line px-3.5 py-3 sm:col-span-2">
                     <label htmlFor={id} className="min-w-0">
@@ -146,6 +150,7 @@ export function SettingsForm({
                       {locked ? <span className="block text-xs text-dash-muted">{locked}</span> : null}
                       {f.help && !locked ? <span className="block text-xs text-dash-muted">{f.help}</span> : null}
                       {key === 'spendEnabled' ? <span className="block text-xs text-dash-muted">{spendNote(tillBillsCredit)}</span> : null}
+                      {spinWaits ? <span className="block text-xs text-dash-muted">{spinWaits}</span> : null}
                     </label>
                     <input
                       id={id}
