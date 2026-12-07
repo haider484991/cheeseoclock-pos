@@ -31,7 +31,8 @@ export const CHANGE_METHOD_PIN_NOTE = "It is saved with the manager's name. No p
  * foodpanda's.
  */
 export function mayChangeMethod(role: Role | null, orderMode: OrderMode, method: PaymentMethod, shiftOpen = false): boolean {
-  if (role === null || orderMode === 'foodpanda' || method === 'foodpanda') return false;
+  // Never the Cheese Cash (app) row either (0058): the till writes it from the app order itself.
+  if (role === null || orderMode === 'foodpanda' || method === 'foodpanda' || method === 'app_credit') return false;
   return role === 'admin' || shiftOpen;
 }
 

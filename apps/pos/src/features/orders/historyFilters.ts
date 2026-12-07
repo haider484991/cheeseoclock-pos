@@ -46,6 +46,7 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank',
   foodpanda: 'Foodpanda',
+  app_credit: 'Cheese Cash (app)',
 };
 
 export const PAYMENT_CHOICES: Array<{ key: PaymentMethod | 'all'; label: string }> = [
@@ -56,6 +57,7 @@ export const PAYMENT_CHOICES: Array<{ key: PaymentMethod | 'all'; label: string 
   { key: 'jazzcash', label: 'JazzCash' },
   { key: 'bank_transfer', label: 'Bank transfer' },
   { key: 'foodpanda', label: 'Foodpanda' },
+  { key: 'app_credit', label: 'Cheese Cash (app)' },
 ];
 
 // ------------------------------------------------------------ trading days --

@@ -108,7 +108,7 @@ export function runHousekeeping(db: AppDatabase, now = Date.now(), dirs: Houseke
       .prepare(
         `DELETE FROM web_order_imports
           WHERE updated_at < ?
-            AND (status = 'failed' OR IFNULL(last_pushed_status, '') IN ('delivered', 'cancelled'))`,
+            AND (status = 'failed' OR IFNULL(last_pushed_status, '') IN ('delivered', 'cancelled', 'refund_told'))`,
       )
       .run(before(WEB_IMPORT_KEEP_DAYS)).changes;
     const noopRows = purgeOldNoopRows(db, before(FBR_NOOP_KEEP_DAYS));

@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppDatabase } from './connection.js';
-import { DEV, DatabaseSync, MIGRATIONS, openMigrated } from './costing-shop.fixture.js';
+import { DEV, DatabaseSync, MIGRATIONS, migrationFiles, openMigrated } from './costing-shop.fixture.js';
 import {
   MAX_MARK_IDS,
   listUnackedImports,
@@ -136,6 +136,8 @@ live('migration 0046 on rows written before it', () => {
     for (const id of ['w3', 'w4']) {
       expect(pick(one(db, id), NEW_COLUMNS)).toEqual(Object.fromEntries(NEW_COLUMNS.map((c) => [c, null])));
     }
+    // The boot that installs it runs every migration after it too (0058's Cheese Cash column is read below).
+    for (const f of migrationFiles().filter((x) => x > '0046_web_order_alerts.sql')) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
     // So the first poll and the first boot after the upgrade find nothing to retry, warn about or ring for.
     expect(listUnackedImports(db as AppDatabase, T(-600))).toEqual([]);
     expect(unseenWebOrders(db as AppDatabase, T(-600))).toEqual([]);

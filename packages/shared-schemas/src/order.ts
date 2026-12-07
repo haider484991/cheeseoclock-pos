@@ -13,6 +13,8 @@ export const orderStatusSchema = z.enum([
   'void',
   'refunded',
 ]);
+// The ways a screen may take money. Never 'app_credit' (PaymentMethod, APP CREDIT phase 2): the main process writes
+// that payment itself from orders.app_credit_cents, so no screen can ever pay with it.
 export const paymentMethodSchema = z.enum([
   'cash',
   'card',

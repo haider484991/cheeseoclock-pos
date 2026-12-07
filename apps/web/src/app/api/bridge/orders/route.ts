@@ -29,6 +29,17 @@ const CLAIM_TTL_SECONDS = 180;
  * it, and the kitchen cooked it twice; now the other till skips it until the
  * claim has gone stale (the first till died before acking). A till from before
  * this change sends no device and shares one claim — as before, one till.
+ *
+ * APP CREDIT (phase 2): an order carrying Cheese Cash (app_credit_cents > 0)
+ * is claimed only for a till whose own request says `bills=app_credit` (never
+ * on the word of an earlier heartbeat: a till put back to an older build on the
+ * same laptop keeps its device id). An older or second till never imports it
+ * (it would bill the full total); if no such till takes it, the 45-minute
+ * expiry cancels it and the rewards app gives the credit back. Once a till has
+ * claimed one, only that till's own poll expires it: that till asks again about
+ * the credit orders it imported (its ack retry) BEFORE this GET, so an order it
+ * already billed with the credit off is never cancelled under it (which would
+ * hand the Cheese Cash back as well). No till claims one past the 45 minutes.
  */
 export async function GET(req: Request): Promise<Response> {
   if (!isBridgeAuthorized(req)) return unauthorized();
@@ -39,19 +50,24 @@ export async function GET(req: Request): Promise<Response> {
   waitUntil(remindWaitingOrdersNow(orderInProcess));
   try {
     await ensureWebOrderColumns();
+    const params = new URL(req.url).searchParams;
+    const device = (params.get('device') ?? '').slice(0, 100) || 'unknown';
+    // APP CREDIT: this till says it bills an app order's Cheese Cash (its heartbeat's word, on the request itself).
+    const billsCredit = (params.get('bills') ?? '').split(',').includes('app_credit');
+    const cutoff = unconfirmedOrderCutoff();
     // Expire orders nobody confirmed in time BEFORE handing out the list, so
     // a till that comes back after a long outage never cooks a stale order.
     // The customer's tracker shows "couldn't confirm — please call".
     const expired = (await sql()`
       UPDATE web_orders
          SET status = 'cancelled', updated_at = now()
-       WHERE status = 'new' AND created_at < ${unconfirmedOrderCutoff()}
+       WHERE status = 'new' AND created_at < ${cutoff}
+         AND (app_credit_cents = 0 OR claimed_by IS NULL OR claimed_by = ${device})
        RETURNING id
     `) as Array<{ id: unknown }>;
     // An app order cancelled here takes back its pending Cheese Cash now, not at the nightly catch-up: after this
     // answer has gone, never throwing (lib/rewards/status-hook; nothing happens for website orders).
     for (const row of Array.isArray(expired) ? expired : []) waitUntil(rewardsOnTillStatus(String(row.id), 'cancelled'));
-    const device = (new URL(req.url).searchParams.get('device') ?? '').slice(0, 100) || 'unknown';
     const claimed = (await sql()`
       UPDATE web_orders
          SET claimed_by = ${device}, claimed_at = now()
@@ -60,12 +76,14 @@ export async function GET(req: Request): Promise<Response> {
               WHERE status = 'new'
                 AND (claimed_by IS NULL OR claimed_by = ${device}
                      OR claimed_at < now() - make_interval(secs => ${CLAIM_TTL_SECONDS}))
+                AND (app_credit_cents = 0 OR (${billsCredit} AND created_at >= ${cutoff}))
               ORDER BY created_at ASC
               LIMIT 25
               FOR UPDATE SKIP LOCKED)
        RETURNING id, status, customer_name, customer_phone, address_line, area,
                  notes, items_json, subtotal_cents, discount_cents, tax_cents,
-                 total_cents, payment_method, fulfilment, created_at, discount_parts_json
+                 total_cents, payment_method, fulfilment, created_at, discount_parts_json,
+                 app_credit_cents
     `) as Array<Record<string, unknown>>;
     const rows = claimed.sort(
       (a, b) => new Date(String(a['created_at'])).getTime() - new Date(String(b['created_at'])).getTime(),
@@ -75,6 +93,9 @@ export async function GET(req: Request): Promise<Response> {
       // v0.7.50: the parts of its discount, only on an order that has them (a till before 0.7.50 ignores the key;
       // the site only prices a category's own % while the listening till bills it).
       ...partsOf(r['discount_parts_json']),
+      // APP CREDIT (phase 2): the Cheese Cash an app order spent, only when there is some (every other order is
+      // today's payload; only a till that bills it is ever handed one, see the claim above).
+      ...creditOf(r['app_credit_cents']),
     }));
     return Response.json({ ok: true, data: orders });
   } catch (e) {
@@ -94,6 +115,15 @@ function partsOf(raw: unknown): { discountParts?: WebDiscountPart[] } {
   }
   const parts = readDiscountParts(v);
   return parts ? { discountParts: parts } : {};
+}
+
+/**
+ * An app order's Cheese Cash (after tax) exactly as stored; nothing when there is none. The till decides what it takes
+ * (shared-types readAppCreditCents: any paisa above 0), so a value it cannot bill shows there as a total that differs.
+ */
+function creditOf(raw: unknown): { appCreditCents?: number } {
+  const cents = typeof raw === 'string' ? Number(raw) : raw;
+  return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0 ? { appCreditCents: cents } : {};
 }
 
 /** An order as the till imports it (today's keys, in today's order). */

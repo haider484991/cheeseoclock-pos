@@ -76,7 +76,8 @@ describe.skipIf(!DatabaseSync)('the website and a deleted test order', () => {
     const held = db.prepare(`SELECT web_order_id AS id, last_pushed_status AS s FROM web_order_imports ORDER BY web_order_id`).all();
     expect(held).toEqual([
       { id: 'web-a', s: 'cancelled' },
-      { id: 'web-b', s: 'delivered' },
+      // Told 'cancelled' over a 'delivered' it keeps (APP CREDIT: an app order's Cheese Cash is settled): told once.
+      { id: 'web-b', s: 'refund_told' },
     ]);
     // Nothing more to push: both are final.
     sent.length = 0;

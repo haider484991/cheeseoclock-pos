@@ -9,6 +9,17 @@ import { z } from 'zod';
 export const LEVELS = ['cheddar', 'gouda', 'parmesan'] as const;
 export type Level = (typeof LEVELS)[number];
 
+/**
+ * What customers and the owner see for each level: three real Cheese O'Clock menu items, so the levels teach the
+ * menu (owner's request 2026-12-07). The keys stay cheddar / gouda / parmesan in the database and the API.
+ * Menu names stay in Latin letters in Urdu, as on the menu. OWNER-CHECK: new names 2026-12-07.
+ */
+export const LEVEL_NAMES: Record<Level, string> = {
+  cheddar: 'Crispy Signature',
+  gouda: 'Cheesy Star',
+  parmesan: 'Crown Crust',
+};
+
 export const FOOD_CLASSES = ['regular', 'value', 'b1g1'] as const;
 export type FoodClass = (typeof FOOD_CLASSES)[number];
 
@@ -120,7 +131,7 @@ const SettingsObjectSchema = z.strictObject(settingsShape);
 
 export const RewardSettingsSchema = SettingsObjectSchema.superRefine((s, ctx) => {
   if (s.levelThresholds.parmesan <= s.levelThresholds.gouda) {
-    ctx.addIssue({ code: 'custom', path: ['levelThresholds', 'parmesan'], message: 'Parmesan needs more orders than Gouda' });
+    ctx.addIssue({ code: 'custom', path: ['levelThresholds', 'parmesan'], message: `${LEVEL_NAMES.parmesan} needs more orders than ${LEVEL_NAMES.gouda}` });
   }
   const odds = s.spinOddsBps.free_dip + s.spinOddsBps.off_150 + s.spinOddsBps.free_fries;
   if (odds > 10_000) ctx.addIssue({ code: 'custom', path: ['spinOddsBps'], message: 'Prize odds add up to more than 100%' });

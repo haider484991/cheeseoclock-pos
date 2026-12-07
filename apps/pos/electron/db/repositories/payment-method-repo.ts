@@ -6,7 +6,16 @@ import { findOrder, orderBillQuote, orderHasPaymentRates, settleIncludedTaxOf } 
 import { findShift } from './shift-repo.js';
 import { recordDrawerOpen } from './drawer-open-repo.js';
 import { getFbrRowByOrder } from './fbr-queue-repo.js';
-import { movedLegAmount, settleLegs } from '@cheeseoclock/pos-domain';
+import {
+  APP_CREDIT_LABEL,
+  appCreditOf,
+  creditPaidOneWay,
+  creditReducedQuote,
+  isAppCreditMethod,
+  legsWithCredit,
+  movedLegAmount,
+  settleLegs,
+} from '@cheeseoclock/pos-domain';
 import {
   billByMethod,
   CHANGEABLE_PAYMENT_METHODS,
@@ -63,6 +72,8 @@ export const PAYMENT_METHOD_FBR_SENT =
   'This bill already went to FBR with its tax, so the tax can’t change now. Refund it and ring it up again with the right payment.';
 export const PAYMENT_METHOD_NOT_ON_ORDER = 'That payment is not on this order.';
 export const PAYMENT_METHOD_PICK = 'Pick Cash, Card, EasyPaisa, JazzCash or Bank transfer.';
+/** The Cheese Cash (app) row (0058): written by the till from the app order, never changed by hand. */
+export const PAYMENT_METHOD_APP_CREDIT = `${APP_CREDIT_LABEL} was spent in the app: it stays as it is. Change how the customer paid the rest.`;
 
 /** Why the drawer opened when a payment's cash went back or came in (the drawer log). */
 export const PAYMENT_CHANGED_DRAWER_REASON = 'Payment changed';
@@ -165,31 +176,51 @@ function planPaymentChange(db: AppDatabase, input: { orderId: string; paymentId:
     | undefined;
   if (!row || row.deleted_at) throw new Error(PAYMENT_METHOD_NOT_ON_ORDER);
   if (row.method === 'foodpanda') throw new Error(PAYMENT_METHOD_FOODPANDA);
+  if (isAppCreditMethod(row.method)) throw new Error(PAYMENT_METHOD_APP_CREDIT);
   if (row.method === input.method) return null;
   if (!orderHasPaymentRates(order)) return { order, row, amountCents: row.amount_cents, settled: null };
 
-  // The bill by each way of paying: the new amount and the new totals.
-  const quote = orderBillQuote(db, order.id);
-  if (!quote) throw new Error('Order not found');
+  // The bill by each way of paying: the new amount and the new totals. With Cheese Cash (app)
+  // on the order (0058): the customer's payments settle the rest of each way's bill
+  // (creditReducedQuote, as Pay settled them); the credit's own row stays as it is.
+  const fullQuote = orderBillQuote(db, order.id);
+  if (!fullQuote) throw new Error('Order not found');
+  const credit = Math.min(appCreditOf(order), fullQuote.totalCents);
+  const quote = creditReducedQuote(fullQuote, credit);
   // The old and the new way pay the same bill: the amount stays (card to JazzCash at one card rate).
   const sameBill =
     billByMethod(quote, row.method) === billByMethod(quote, input.method) && paysOwnRate(quote, row.method) === paysOwnRate(quote, input.method);
   if (sameBill) return { order, row, amountCents: row.amount_cents, settled: null };
-  const legs = db
-    .prepare(`SELECT id, method, amount_cents AS amountCents FROM payments WHERE order_id = ? AND deleted_at IS NULL ORDER BY paid_at, id`)
-    .all(order.id) as Array<{ id: string; method: PaymentMethod; amountCents: number }>;
+  const legs = (
+    db
+      .prepare(`SELECT id, method, amount_cents AS amountCents FROM payments WHERE order_id = ? AND deleted_at IS NULL ORDER BY paid_at, id`)
+      .all(order.id) as Array<{ id: string; method: PaymentMethod; amountCents: number }>
+  ).filter((l) => !isAppCreditMethod(l.method));
   if (row.amount_cents < 0 || legs.some((l) => l.amountCents < 0)) throw new Error(PAYMENT_METHOD_HAS_REFUND);
   const cashPaid = (ls: ReadonlyArray<{ method: string; amountCents: number }>) =>
     ls.filter((l) => !isRatedPaymentMethod(l.method)).reduce((n, l) => n + l.amountCents, 0);
   // The legs must settle the bill exactly as it was stored: else the order is not what it was.
   const asPaid = settleLegs(quote, legs);
-  if (!asPaid.ok || asPaid.totalCents !== order.totalCents || asPaid.cashDueCents !== cashPaid(legs)) throw new Error(PAYMENT_METHOD_CANT_REWORK);
+  if (!asPaid.ok || asPaid.totalCents + credit !== order.totalCents || asPaid.cashDueCents !== cashPaid(legs)) throw new Error(PAYMENT_METHOD_CANT_REWORK);
   const index = legs.findIndex((l) => l.id === row.id);
   const moved = movedLegAmount(quote, legs, index, input.method);
   if (moved === null) throw new Error(PAYMENT_METHOD_CANT_REWORK);
   const nextLegs = legs.map((l, i) => (i === index ? { method: input.method, amountCents: moved } : l));
-  const next = settleLegs(quote, nextLegs);
-  if (!next.ok) throw new Error(PAYMENT_METHOD_CANT_REWORK);
+  const reworked = settleLegs(quote, nextLegs);
+  if (!reworked.ok) throw new Error(PAYMENT_METHOD_CANT_REWORK);
+  // The whole bill: the customer's part plus the credit, its tax over the whole net (no credit: as settled).
+  // The rest all one way at its own rate: the whole bill that way's, as Pay settles it (creditPaidOneWay).
+  const oneWay = creditPaidOneWay(credit, nextLegs, reworked);
+  const wholeTotal = reworked.totalCents + credit;
+  const next =
+    credit > 0
+      ? {
+          ...reworked,
+          totalCents: wholeTotal,
+          taxCents: wholeTotal - fullQuote.netCents,
+          ...(oneWay ? { digitalNetCents: fullQuote.netCents, digitalTaxCents: wholeTotal - fullQuote.netCents } : {}),
+        }
+      : reworked;
   // A tax FBR already took (production) is never changed behind its back.
   const fbr = getFbrRowByOrder(db, order.id);
   if (fbr && fbr.status === 'sent' && fbr.modeAtEnqueue === 'production' && (next.totalCents !== order.totalCents || next.taxCents !== order.taxCents)) {
@@ -201,7 +232,9 @@ function planPaymentChange(db: AppDatabase, input: { orderId: string; paymentId:
     digitalNetCents: next.digitalNetCents,
     digitalTaxCents: next.digitalTaxCents,
     // The tax inside the tax-included lines (0057) at the new way's rates: Rs 4,800 by card holds less tax than in cash.
-    ...settleIncludedTaxOf(db, order, quote, nextLegs, next.cashDueCents),
+    ...(oneWay
+      ? settleIncludedTaxOf(db, order, fullQuote, legsWithCredit(nextLegs, credit), 0)
+      : settleIncludedTaxOf(db, order, fullQuote, nextLegs, reworked.cashDueCents + credit)),
   };
   return { order, row, amountCents: moved, settled };
 }

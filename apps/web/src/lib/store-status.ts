@@ -97,6 +97,13 @@ export interface StoreStatus {
    * (24 Oct 2026). Absent = neither, or no till heard.
    */
   tillBills?: { delivery: boolean; categories: boolean };
+  /**
+   * APP CREDIT (phase 2): the till that last beat announced 'app_credit' — it bills an app order's Cheese Cash on its
+   * own line. Present (true) only then; absent otherwise, so every status before is exactly as it was. Not tied to a
+   * fresh beat: an older till's first beat turns it off at once, and the checkout still needs an open, fresh shop
+   * (acceptingOrders). The rewards server's ShopPolicy appCreditBilled.
+   */
+  appCreditBilled?: true;
 }
 
 export const CLOSED: StoreStatus = {
@@ -158,6 +165,8 @@ export function evaluateStatus(
     delivery_discount?: boolean | null;
     /** The listening till bills an order's discount parts (heartbeat 'category_discount', v0.7.50). */
     category_discount?: boolean | null;
+    /** The till that last beat bills an app order's Cheese Cash (heartbeat 'app_credit', APP CREDIT phase 2). */
+    app_credit?: boolean | null;
     settings_pickup?: unknown;
   } | null,
   now: number = Date.now(),
@@ -192,6 +201,7 @@ export function evaluateStatus(
     ...(row.delivery_discount === true || row.category_discount === true
       ? { tillBills: { delivery: row.delivery_discount === true, categories: row.category_discount === true } }
       : {}),
+    ...(row.app_credit === true ? { appCreditBilled: true as const } : {}),
   };
 }
 
@@ -201,10 +211,10 @@ export function evaluateStatus(
  * to NOT accepting: a site that has never heard from a till is closed.
  */
 let tableReady: Promise<void> | null = null;
-function ensureStatusTable(): Promise<void> {
+export function ensureStatusTable(): Promise<void> {
   if (!tableReady) {
     // The newest column answers for the lot (schema-on-demand): one read, and the DDL only when it is missing.
-    tableReady = probeThenCreate(() => sql()`SELECT category_discount FROM store_status LIMIT 0`, async () => {
+    tableReady = probeThenCreate(() => sql()`SELECT app_credit FROM store_status LIMIT 0`, async () => {
       await sql()`
         CREATE TABLE IF NOT EXISTS store_status (
           id               INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -228,6 +238,10 @@ function ensureStatusTable(): Promise<void> {
       // The till bills an order's discount parts (heartbeat 'category_discount', v0.7.50).
       await sql()`
         ALTER TABLE store_status ADD COLUMN IF NOT EXISTS category_discount BOOLEAN NOT NULL DEFAULT false
+      `;
+      // The till bills an app order's Cheese Cash on its own line (heartbeat 'app_credit', APP CREDIT phase 2).
+      await sql()`
+        ALTER TABLE store_status ADD COLUMN IF NOT EXISTS app_credit BOOLEAN NOT NULL DEFAULT false
       `;
     }).catch((e) => {
       // Let the next call retry rather than caching the failure forever.
@@ -255,6 +269,8 @@ export async function getStoreStatus(): Promise<StoreStatus> {
       deliveryDiscountPercent: open && process.env['DEV_DELIVERY_DISCOUNT'] === '1' ? PICKUP_DISCOUNT_PERCENT : 0,
       // DEV_TILL_BILLS=1: a till that bills the delivery % and the categories' own (the closed line shows them).
       ...(process.env['DEV_TILL_BILLS'] === '1' ? { tillBills: { delivery: true, categories: true } } : {}),
+      // DEV_APP_CREDIT=1: a till that bills an app order's Cheese Cash (the app may offer spending).
+      ...(process.env['DEV_APP_CREDIT'] === '1' ? { appCreditBilled: true as const } : {}),
     };
   }
   try {
@@ -263,6 +279,7 @@ export async function getStoreStatus(): Promise<StoreStatus> {
     // The read goes first; the table is made only if it is missing (schema-on-demand).
     const rows = (await withSchema(ensureStatusTable, () => sql()`
       SELECT s.accepting_orders, s.updated_at, s.pickup, s.pickup_discount_pct, s.delivery_discount, s.category_discount,
+             s.app_credit,
              (SELECT m.menu_json -> 'settings' -> 'pickup' FROM site_menu m WHERE m.id = 1) AS settings_pickup
         FROM store_status s
        WHERE s.id = 1
@@ -273,6 +290,7 @@ export async function getStoreStatus(): Promise<StoreStatus> {
       pickup_discount_pct: number | null;
       delivery_discount: boolean;
       category_discount: boolean;
+      app_credit: boolean;
       settings_pickup: unknown;
     }>;
     return evaluateStatus(rows[0] ?? null);
@@ -294,15 +312,18 @@ export async function setStoreStatus(input: {
   deliveryDiscount?: boolean;
   /** The till bills an order's discount parts (its heartbeat lists 'category_discount', v0.7.50). */
   categoryDiscount?: boolean;
+  /** The till bills an app order's Cheese Cash on its own line (its heartbeat lists 'app_credit', APP CREDIT phase 2). */
+  appCredit?: boolean;
 }): Promise<StoreStatus> {
   await ensureStatusTable();
   const pickup = input.pickup === true;
   const deliveryDiscount = input.deliveryDiscount === true;
   const categoryDiscount = input.categoryDiscount === true;
+  const appCredit = input.appCredit === true;
   const pct = input.pickupDiscountPercent ?? null;
   await sql()`
-    INSERT INTO store_status (id, accepting_orders, device_id, pickup, pickup_discount_pct, delivery_discount, category_discount, updated_at)
-    VALUES (1, ${input.acceptingOrders}, ${input.deviceId ?? null}, ${pickup}, ${pct}, ${deliveryDiscount}, ${categoryDiscount}, now())
+    INSERT INTO store_status (id, accepting_orders, device_id, pickup, pickup_discount_pct, delivery_discount, category_discount, app_credit, updated_at)
+    VALUES (1, ${input.acceptingOrders}, ${input.deviceId ?? null}, ${pickup}, ${pct}, ${deliveryDiscount}, ${categoryDiscount}, ${appCredit}, now())
     ON CONFLICT (id) DO UPDATE
       SET accepting_orders    = EXCLUDED.accepting_orders,
           device_id           = EXCLUDED.device_id,
@@ -310,6 +331,7 @@ export async function setStoreStatus(input: {
           pickup_discount_pct = EXCLUDED.pickup_discount_pct,
           delivery_discount   = EXCLUDED.delivery_discount,
           category_discount   = EXCLUDED.category_discount,
+          app_credit          = EXCLUDED.app_credit,
           updated_at          = now()
   `;
   return {
@@ -321,5 +343,6 @@ export async function setStoreStatus(input: {
     pickupDiscountPercent: pct ?? LEGACY_PICKUP_DISCOUNT_PERCENT,
     // The heartbeat alone (no block here, as for the % above): the GET and the checkout read the block.
     deliveryDiscountPercent: 0,
+    ...(appCredit ? { appCreditBilled: true as const } : {}),
   };
 }

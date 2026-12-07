@@ -65,6 +65,11 @@ export interface ReportKpis {
   /** Net money by how it was paid (refunds taken off the method they went back on). */
   payments: Record<ReportPaymentGroup, number>;
   /**
+   * The app's Cheese Cash spent on these sales (0058): part of the bill, no
+   * money taken, so in no payment group; reversals taken off. Absent = none.
+   */
+  appCreditCents?: number;
+  /**
    * netSales − Σ payments. Zero unless an order was stamped paid without
    * matching payment rows (very old data); shown so the split always adds up.
    */

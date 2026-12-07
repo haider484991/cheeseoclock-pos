@@ -32,6 +32,7 @@ import {
   sendOrderToKitchen,
   findOrder,
   getOrderSnapshot,
+  setOrderAppCredit,
 } from '../db/repositories/order-repo.js';
 import {
   createCustomer,
@@ -63,13 +64,14 @@ import {
   markCancelledOnSite,
   markWebOrderAcked,
   recordPushedStatus,
+  REFUND_TOLD,
 } from '../db/repositories/web-order-imports-repo.js';
 import { localSettingsStamp, settingsBlockFor } from './website-settings-block.js';
 import { localShopStamp, shopBlockFor } from './website-shop-block.js';
 import { onWebsiteSettingsChanged } from './website-settings-events.js';
 import { readDeliveryFeeItemIds, readOnlineOptions } from '../db/business-settings-read.js';
 import { websiteDiscountRule, websiteNeedsSettings, websiteNeedsShop } from '@cheeseoclock/pos-domain';
-import { readDiscountParts } from '@cheeseoclock/shared-types';
+import { readAppCreditCents, readDiscountParts } from '@cheeseoclock/shared-types';
 import { orderAlerts } from './order-alerts-hub.js';
 import {
   CHUNKS_FORMAT,
@@ -918,15 +920,22 @@ class WebOrdersBridge {
     void this.tick();
   }
 
-  /** Web orders whose customer has not yet been told delivered or cancelled. */
+  /**
+   * Web orders whose customer has not yet been told delivered or cancelled —
+   * or one told delivered and since refunded in full (or deleted) here, not
+   * yet told (pushStatusUpdates: its Cheese Cash goes back to the app).
+   */
   private hasUnfinishedWebOrders(): boolean {
     if (!this.db) return false;
     return (
       this.db
         .prepare(
-          `SELECT 1 FROM web_order_imports
-            WHERE status = 'imported'
-              AND IFNULL(last_pushed_status, '') NOT IN ('delivered', 'cancelled')
+          `SELECT 1 FROM web_order_imports wi
+             JOIN orders o ON o.id = wi.pos_order_id
+            WHERE wi.status = 'imported'
+              AND (IFNULL(wi.last_pushed_status, '') NOT IN ('delivered', 'cancelled', '${REFUND_TOLD}')
+                   OR (wi.last_pushed_status = 'delivered'
+                       AND (o.status = 'refunded' OR o.deleted_at IS NOT NULL)))
             LIMIT 1`,
         )
         .get() !== undefined
@@ -1016,7 +1025,7 @@ class WebOrdersBridge {
              FROM web_order_imports wi
              JOIN orders o ON o.id = wi.pos_order_id
             WHERE wi.status = 'imported'
-              AND IFNULL(wi.last_pushed_status, '') NOT IN ('delivered', 'cancelled')
+              AND IFNULL(wi.last_pushed_status, '') NOT IN ('delivered', 'cancelled', '${REFUND_TOLD}')
               AND o.deleted_at IS NULL
               AND o.status IN ('sent_to_kitchen', 'preparing', 'ready', 'out_for_delivery')`,
         )
@@ -1720,9 +1729,13 @@ class WebOrdersBridge {
 
   // ---- inbound ------------------------------------------------------------
 
-  /** The site claims each order it hands out for the till that asked (two tills, one cook). */
+  /**
+   * The site claims each order it hands out for the till that asked (two tills, one cook).
+   * `bills=app_credit` (APP CREDIT, 0058): this till bills an app order's Cheese Cash, so the
+   * site may hand it one that carries some; a till that does not say so is never given one.
+   */
   private ordersPath(): string {
-    return `/api/bridge/orders?device=${encodeURIComponent(this.deviceId)}`;
+    return `/api/bridge/orders?device=${encodeURIComponent(this.deviceId)}&bills=app_credit`;
   }
 
   private async pullNewOrders(cfg: WebBridgeConfig): Promise<void> {
@@ -1850,6 +1863,15 @@ class WebOrdersBridge {
       // beside the main one — carries them (null for every other order, which imports as before).
       const parts = readDiscountParts(web.discountParts);
       const followSite = (pickup || deliveryPercent > 0 || parts !== null) && web.items.some((l) => l.noDiscount === true);
+      // APP CREDIT (0058): the Cheese Cash the customer spent in the app, taken off AFTER tax
+      // (web.totalCents is the bill less it). Whole rupees, 0 or more; absent (every website order,
+      // a site from before phase 2) or unreadable: 0, and the order imports exactly as before.
+      const appCreditCents = readAppCreditCents(web);
+      const sentCredit = (web as { appCreditCents?: unknown }).appCreditCents;
+      if (appCreditCents === 0 && sentCredit !== undefined && sentCredit !== null && sentCredit !== 0) {
+        log.warn('Web order Cheese Cash unreadable: imported without it', { webOrderId: web.id, appCreditCents: sentCredit });
+      }
+      let appliedCreditCents = 0;
       const order = db.transaction(() => {
         // 1. Local order shell (delivery or takeaway, source web).
         const tag = pickup ? '[web pick-up]' : '[web]';
@@ -1978,6 +2000,10 @@ class WebOrdersBridge {
           );
         }
 
+        // The Cheese Cash (app), after the discounts (the bill it comes off is final): its own
+        // flat line on the order, never more than the till's total; the customer pays the rest.
+        if (appCreditCents > 0) appliedCreditCents = setOrderAppCredit(db, shell.id, appCreditCents, actor).appCreditCents;
+
         // 4. Onto the Live Orders board (also validates customer/address).
         sendOrderToKitchen(db, shell.id, actor);
 
@@ -2012,7 +2038,10 @@ class WebOrdersBridge {
       // The till prices it from its own menu; if that is not what the customer
       // was shown (a price changed since the menu was last published), the
       // rider would ask for a different amount — so staff are told to call.
-      const tillTotalCents = getOrderSnapshot(db, order.id)?.order.totalCents ?? null;
+      // With Cheese Cash (app) on it: the website's total is the bill less the credit, so it is
+      // compared with what the customer pays the till (the banner shows that too).
+      const tillBillCents = getOrderSnapshot(db, order.id)?.order.totalCents ?? null;
+      const tillTotalCents = tillBillCents === null ? null : tillBillCents - appliedCreditCents;
       const totalDiffers =
         tillTotalCents !== null && typeof web.totalCents === 'number' && tillTotalCents !== web.totalCents;
       log.info('Web order imported', {
@@ -2020,6 +2049,7 @@ class WebOrdersBridge {
         posOrder: order.orderNumber,
         totalCents: tillTotalCents,
         webTotalCents: web.totalCents,
+        ...(appliedCreditCents > 0 ? { appCreditCents: appliedCreditCents, billCents: tillBillCents } : {}),
       });
       if (totalDiffers) {
         log.warn('Web order total differs from the website', {
@@ -2253,8 +2283,12 @@ class WebOrdersBridge {
            FROM web_order_imports wi
            JOIN orders o ON o.id = wi.pos_order_id
           WHERE wi.status = 'imported'
-            -- Stop tracking once the customer-facing journey is over.
-            AND IFNULL(wi.last_pushed_status, '') NOT IN ('delivered', 'cancelled')`,
+            -- Stop tracking once the customer-facing journey is over…
+            AND (IFNULL(wi.last_pushed_status, '') NOT IN ('delivered', 'cancelled', '${REFUND_TOLD}')
+                 -- …except a full refund (or a delete) after the website was told delivered: told
+                 -- 'cancelled' once more, so an app order's Cheese Cash goes back (REFUND_TOLD).
+                 OR (wi.last_pushed_status = 'delivered'
+                     AND (o.status = 'refunded' OR o.deleted_at IS NOT NULL)))`,
       )
       .all() as Array<{
       web_order_id: string;
@@ -2278,6 +2312,13 @@ class WebOrdersBridge {
       // A site that says the order is already final (delivered / cancelled)
       // answers updated:false — record what it holds so we stop pushing.
       const held = heldStatus(await readAnswer(res), webStatus);
+      // 'cancelled' (a full refund, a delete) for an order the website holds as delivered: it keeps
+      // 'delivered' for the customer (updated:false) and settles the app's Cheese Cash as cancelled.
+      // Recorded as told, so it is never pushed again.
+      if (webStatus === 'cancelled' && held === 'delivered') {
+        recordPushedStatus(db, row.web_order_id, REFUND_TOLD, nowIso());
+        continue;
+      }
       // It holds 'cancelled' and the till did not cancel it: the website
       // cancelled an order the kitchen has. That used to be recorded
       // silently, and nobody called the customer.

@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Button, cn, NumberPad } from '@cheeseoclock/ui';
-import { formatCents, settleLegs } from '@cheeseoclock/pos-domain';
+import { APP_CREDIT_LABEL, appCreditOf, formatCents, settleLegs } from '@cheeseoclock/pos-domain';
 import { FOODPANDA_ORDER_CODE_MAX } from '@cheeseoclock/shared-types';
 import { askConfirm } from '../../components/confirm/ConfirmHost';
 import { useCheckoutRules } from '../settings/shop-rules/useShopSetting';
@@ -56,7 +56,9 @@ const SPLIT_METHODS = METHODS.filter((m) => m.id !== 'cash' && m.id !== 'foodpan
  * before.
  */
 export function TenderDialog({ snapshot, onClose, onPaid }: Props) {
-  const total = snapshot.order.totalCents;
+  // Cheese Cash (app) on the order (0058): the till settles it itself; the customer pays the rest.
+  const credit = Math.min(appCreditOf(snapshot.order), snapshot.order.totalCents);
+  const total = snapshot.order.totalCents - credit;
   // A foodpanda order is paid through Foodpanda only (it used to default to Cash and inflate the
   // drawer's expected cash every night); every other order can't use that method.
   const isFoodpanda = snapshot.order.mode === 'foodpanda';
@@ -110,7 +112,15 @@ export function TenderDialog({ snapshot, onClose, onPaid }: Props) {
       ? { totalCents: settlement.totalCents, taxCents: settlement.taxCents }
       : !split && !methodSpec.showTendered
         ? { totalCents: chargeCents, taxCents: chargeCents - netCents }
-        : { totalCents: total, taxCents: snapshot.order.taxCents };
+        : { totalCents: total, taxCents: credit > 0 ? total - netCents : snapshot.order.taxCents };
+  // The bill as the summary shows it: the whole bill, then the Cheese Cash and what is left to pay.
+  const billShown =
+    credit > 0
+      ? {
+          totalCents: due.totalCents + credit,
+          taxCents: due.totalCents + credit - (snapshot.order.subtotalCents - snapshot.order.discountCents),
+        }
+      : due;
   const collectsCash = split ? cashDue > 0 : methodSpec.showTendered;
   const tenderedCents = exact ? cashDue : parseTenderedCents(tendered);
   const exactLabel = (cashDue / 100).toFixed(cashDue % 100 === 0 ? 0 : 2);
@@ -342,12 +352,24 @@ export function TenderDialog({ snapshot, onClose, onPaid }: Props) {
                   )}
                   <div className="flex justify-between">
                     <dt>Tax</dt>
-                    <dd className="font-mono">{formatCents(due.taxCents)}</dd>
+                    <dd className="font-mono">{formatCents(billShown.taxCents)}</dd>
                   </div>
                   <div className="flex justify-between border-t border-stone-300 pt-1 text-lg font-bold dark:border-stone-600">
                     <dt>Total</dt>
-                    <dd className="font-mono">{formatCents(due.totalCents)}</dd>
+                    <dd className="font-mono">{formatCents(billShown.totalCents)}</dd>
                   </div>
+                  {credit > 0 && (
+                    <>
+                      <div className="flex justify-between text-emerald-700 dark:text-emerald-300" data-testid="app-credit-line">
+                        <dt>{APP_CREDIT_LABEL}</dt>
+                        <dd className="font-mono">−{formatCents(credit)}</dd>
+                      </div>
+                      <div className="flex justify-between text-lg font-bold">
+                        <dt>To pay</dt>
+                        <dd className="font-mono">{formatCents(due.totalCents)}</dd>
+                      </div>
+                    </>
+                  )}
                   {byWay && (
                     // The bills by each way, so the cashier can tell the customer before they choose.
                     <div className="text-xs text-stone-500" data-testid="two-bills">

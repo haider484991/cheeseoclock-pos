@@ -201,6 +201,60 @@ describe('the app API through the real postgres.js and a wire-protocol Postgres'
     errors.mockRestore();
   });
 
+  it('APP CREDIT (phase 2): Cheese Cash spent on an order is its own column after tax, and the till’s cancel gives it back', async () => {
+    const SPENDER = '+923990000003';
+    const token = await signIn(SPENDER);
+    const lines = [{ itemId: LIVE.friesLarge, qty: 6, choices: [] }];
+    const quoteOf = async () => {
+      const q = await call('POST', 'quote', { token, body: { lines, fulfilment: 'pickup', addressId: null, useCheeseCash: true } });
+      expect(q.status, JSON.stringify(q.json)).toBe(200);
+      return q.json.data as { totalCents: number; creditAppliedCents: number };
+    };
+    // Rs 300 of Cheese Cash in the wallet (an owner grant), rewards and spending switched on.
+    const [customer] = await rows(`SELECT id FROM rw_customers WHERE phone = $1`, [SPENDER]);
+    await rows(
+      `INSERT INTO rw_ledger (customer_id, bucket, kind, amount_cents, available_at, reason, idempotency_key, created_at)
+       VALUES ($1, 'cashback', 'grant', 30000, now() - interval '1 minute', 'owner', $2, now() - interval '1 minute')`,
+      [customer!['id'], `test:grant:${crypto.randomUUID()}`],
+    );
+    const [saved] = await rows(`SELECT settings FROM rw_settings WHERE branch_id = 'dha6'`);
+    await rows(`UPDATE rw_settings SET settings = settings || '{"rewardsEnabled": true, "spendEnabled": true}'::jsonb WHERE branch_id = 'dha6'`);
+    const available = async () => ((await call('GET', 'me', { token })).json.data as { wallet: { availableCents: number } }).wallet.availableCents;
+    try {
+      // An older till (no app_credit): nothing is taken off, whatever the customer asks.
+      expect((await quoteOf()).creditAppliedCents).toBe(0);
+
+      // The till that bills it: the whole Rs 300 comes off (within 20% of the food).
+      await heartbeat(shop.pg as unknown as PGlite, { appCredit: true });
+      const quote = await quoteOf();
+      expect(quote.creditAppliedCents).toBe(30_000);
+      const order = await call('POST', 'orders', {
+        token,
+        key: crypto.randomUUID(),
+        body: { lines, fulfilment: 'pickup', addressId: null, useCheeseCash: true, expectedTotalCents: quote.totalCents },
+      });
+      expect(order.status, JSON.stringify(order.json)).toBeLessThan(300);
+      const orderId = (order.json.data as { order: { id: string } }).order.id;
+      const [web] = await rows(
+        `SELECT subtotal_cents, discount_cents, tax_cents, total_cents, app_credit_cents FROM web_orders WHERE id = $1`,
+        [orderId],
+      );
+      // The shop's own bill, then the credit after tax: what the till bills as "Cheese Cash (app)".
+      expect(web!['app_credit_cents']).toBe(30_000);
+      expect(web!['total_cents']).toBe(quote.totalCents);
+      expect(Number(web!['subtotal_cents']) - Number(web!['discount_cents']) + Number(web!['tax_cents']) - 30_000).toBe(quote.totalCents);
+      expect(await available()).toBe(0);
+
+      // The till voids it (or refunds it in full): 'cancelled' gives the Cheese Cash back, once.
+      await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook');
+      await inRequest(() => hook.rewardsOnTillStatus(orderId, 'cancelled'), 'the till’s hook again');
+      expect(await available()).toBe(30_000);
+    } finally {
+      await rows(`UPDATE rw_settings SET settings = $1::jsonb WHERE branch_id = 'dha6'`, [JSON.stringify(saved!['settings'])]);
+      await heartbeat(shop.pg as unknown as PGlite);
+    }
+  });
+
   it('a transaction that throws keeps nothing, and the pool goes on working', () => inRequest(async () => {
     const db = context.rewardsDb();
     const before = await rows(`SELECT count(*)::int AS n FROM rw_schema_version`);

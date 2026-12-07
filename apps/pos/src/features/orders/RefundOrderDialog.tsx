@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn } from '@cheeseoclock/ui';
 import { Undo2, X } from 'lucide-react';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { APP_CREDIT_LABEL, formatCents, isAppCreditMethod } from '@cheeseoclock/pos-domain';
 import { ipc } from '../../ipc/client';
 import { useToast } from '../../components/toast/ToastProvider';
 import { SecretInput } from '../../components/secret/SecretInput';
@@ -49,12 +49,18 @@ interface Props {
  * back by a refund, and the box says so.
  */
 export function RefundOrderDialog({ snap, onClose, onDone, startOn, startMethod, note }: Props) {
-  // What can still be given back: every payment added up (refunds are negative).
+  // What can still be given back: every payment of money added up (refunds are negative). An app
+  // order's Cheese Cash (0058) is no money: the till reverses it itself when the order ends refunded,
+  // and the website returns it to the customer's app.
   const remainingCents = useMemo(
-    () => snap.payments.reduce((s, p) => s + p.amountCents, 0),
+    () => snap.payments.reduce((s, p) => (isAppCreditMethod(p.method) ? s : s + p.amountCents), 0),
     [snap.payments],
   );
-  const positivePayments = snap.payments.filter((p) => p.amountCents > 0);
+  const creditLeftCents = useMemo(
+    () => snap.payments.reduce((s, p) => (isAppCreditMethod(p.method) ? s + p.amountCents : s), 0),
+    [snap.payments],
+  );
+  const positivePayments = snap.payments.filter((p) => p.amountCents > 0 && !isAppCreditMethod(p.method));
   const dominantMethod: PaymentMethod =
     positivePayments.slice().sort((a, b) => b.amountCents - a.amountCents)[0]?.method ?? 'cash';
   const isFoodpanda = snap.order.mode === 'foodpanda';
@@ -123,7 +129,8 @@ export function RefundOrderDialog({ snap, onClose, onDone, startOn, startMethod,
 
   function submit() {
     if (refundMut.isPending || fm.loading) return;
-    if (remainingCents <= 0) {
+    // Paid all by Cheese Cash (app): All of it still reverses the credit (the till's own row).
+    if (remainingCents <= 0 && creditLeftCents <= 0) {
       toast({ title: 'Nothing left to refund on this order', variant: 'warning' });
       return;
     }
@@ -253,6 +260,13 @@ export function RefundOrderDialog({ snap, onClose, onDone, startOn, startMethod,
               </div>
               {riderWords && (
                 <div className="mt-1.5 text-xs font-semibold text-orange-900 dark:text-orange-100">{riderWords}</div>
+              )}
+              {creditLeftCents > 0 && mode !== null && (
+                <div data-testid="refund-app-credit" className="mt-1.5 text-xs text-orange-800 dark:text-orange-200">
+                  {endsOrder
+                    ? `${APP_CREDIT_LABEL} ${formatCents(creditLeftCents)} goes back to the customer's app.`
+                    : `${APP_CREDIT_LABEL} ${formatCents(creditLeftCents)} stays on the order.`}
+                </div>
               )}
             </div>
 

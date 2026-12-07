@@ -573,3 +573,57 @@ live('the status push follows Send out and Back to Ready (v0.7.34)', () => {
     expect(t.cancelCards()).toEqual([]);
   });
 });
+
+live('a full refund after delivery is told to the website once (APP CREDIT phase 2)', () => {
+  const DELIVERED_KEPT = { status: 200, body: { ok: true, data: { updated: false, finalStatus: 'delivered' } } };
+
+  it("pushes 'cancelled' once after 'delivered' when the order is refunded in full; a part refund pushes nothing", async () => {
+    const t = await till();
+    const o = await t.importWeb('web-1', ACKED);
+    t.orderRepo.markOrderReady(t.db, o.orderId, CASHIER);
+    const total = Number((t.db.prepare(`SELECT total_cents AS t FROM orders WHERE id = ?`).get(o.orderId) as Row)['t']);
+    t.orderRepo.markOrderServed(t.db, { orderId: o.orderId, payment: { method: 'cash', amountCents: total } }, CASHIER);
+    t.setSite(() => UPDATED);
+    await t.bridge.pushStatusUpdates({});
+    expect(t.row('web-1')['last_pushed_status']).toBe('delivered');
+
+    const pushed = async () => {
+      t.calls.length = 0;
+      await t.bridge.pushStatusUpdates({});
+      return t.calls.filter(isStatus);
+    };
+    // A part refund leaves it paid: nothing to tell.
+    const refund = (extra: Row = {}) =>
+      t.orderRepo.refundOrder(t.db, { orderId: o.orderId, reason: 'Test refund', approverUserId: OWNER.userId, ...extra }, OWNER);
+    refund({ amountCents: 10_000, method: 'cash' });
+    expect(await pushed()).toEqual([]);
+
+    // The rest: refunded in full. The website keeps 'delivered' for the customer and settles the Cheese Cash.
+    refund();
+    t.setSite(() => DELIVERED_KEPT);
+    expect(await pushed()).toEqual([{ path: '/api/bridge/orders/web-1/status', body: { status: 'cancelled' } }]);
+    expect(t.row('web-1')['last_pushed_status']).toBe('refund_told');
+    expect(t.cancelCards()).toEqual([]);
+    // Told once.
+    expect(await pushed()).toEqual([]);
+  });
+
+  it('a refused push is asked again on the next poll', async () => {
+    const t = await till();
+    const o = await t.importWeb('web-1', ACKED);
+    t.orderRepo.markOrderReady(t.db, o.orderId, CASHIER);
+    const total = Number((t.db.prepare(`SELECT total_cents AS t FROM orders WHERE id = ?`).get(o.orderId) as Row)['t']);
+    t.orderRepo.markOrderServed(t.db, { orderId: o.orderId, payment: { method: 'cash', amountCents: total } }, CASHIER);
+    t.setSite(() => UPDATED);
+    await t.bridge.pushStatusUpdates({});
+    t.orderRepo.refundOrder(t.db, { orderId: o.orderId, reason: 'Test refund', approverUserId: OWNER.userId }, OWNER);
+    t.setSite(() => SERVER_ERROR);
+    await t.bridge.pushStatusUpdates({});
+    expect(t.row('web-1')['last_pushed_status']).toBe('delivered');
+    t.setSite(() => DELIVERED_KEPT);
+    t.calls.length = 0;
+    await t.bridge.pushStatusUpdates({});
+    expect(t.calls.filter(isStatus)).toEqual([{ path: '/api/bridge/orders/web-1/status', body: { status: 'cancelled' } }]);
+    expect(t.row('web-1')['last_pushed_status']).toBe('refund_told');
+  });
+});

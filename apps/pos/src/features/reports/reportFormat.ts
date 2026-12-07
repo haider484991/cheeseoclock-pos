@@ -129,6 +129,8 @@ const METHOD_LABEL: Record<string, string> = {
   easypaisa: 'Easypaisa',
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank transfer',
+  // An app order's Cheese Cash (0058): settled part of the bill, no money taken.
+  app_credit: 'Cheese Cash (app)',
 };
 
 export function methodLabel(method: string): string {

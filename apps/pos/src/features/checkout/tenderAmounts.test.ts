@@ -66,7 +66,9 @@ describe('one rule on both screens', () => {
     expect(source('checkout/TenderDialog.tsx')).toMatch(/quickCashRupees\(cashDue\)/);
     const board = source('orders/MarkDeliveredDialog.tsx');
     expect(board).toMatch(/import \{ quickCashRupees \} from '\.\.\/checkout\/tenderAmounts';/);
-    expect(board).toMatch(/quickCashRupees\(order\.totalCents\)/);
+    // What the customer pays: the total, less any Cheese Cash (app) on it (0058).
+    expect(board).toMatch(/quickCashRupees\(customerPaysCents\)/);
+    expect(board).toMatch(/const customerPaysCents = amountDueOf\(order\);/);
     const logic = source('orders/boardLogic.ts');
     expect(logic).not.toMatch(/quickCash/);
     expect(logic).not.toMatch(/5_000_00|500_00/);

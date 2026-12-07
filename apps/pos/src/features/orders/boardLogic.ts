@@ -5,7 +5,7 @@
  */
 import type { KitchenTiming, Order, OrderMode, OrderSnapshot, OrderStatus, RiderKeepsNothingWhy } from '@cheeseoclock/shared-types';
 import { DEFAULT_KITCHEN_TIMING, deliveryChargeLinesCents, isLeaveOutChoice, isOutsideRiderOrder } from '@cheeseoclock/shared-types';
-import { KITCHEN_TICKET_STATUSES, formatCents, normalizePhone } from '@cheeseoclock/pos-domain';
+import { KITCHEN_TICKET_STATUSES, amountDueOf, formatCents, normalizePhone } from '@cheeseoclock/pos-domain';
 import { orderTimeLabel } from './historyFilters';
 
 /**
@@ -189,14 +189,15 @@ export function secondaryBoardAction(
 
 /**
  * What an outside rider owes the shop on an Out card: the total less what
- * he keeps (frozen at Send out) — the FOOD TOTAL. Null when he owes
- * nothing to show: paid, not out, or one of the shop's own riders.
+ * he keeps (frozen at Send out) — the FOOD TOTAL; less any Cheese Cash
+ * (app) on the bill (0058), which the customer never pays him. Null when he
+ * owes nothing to show: paid, not out, or one of the shop's own riders.
  */
 export function riderOwesCents(
-  order: Pick<Order, 'status' | 'mode' | 'paidAt' | 'totalCents' | 'riderKeepsCents'>,
+  order: Pick<Order, 'status' | 'mode' | 'paidAt' | 'totalCents' | 'riderKeepsCents' | 'appCreditCents'>,
 ): number | null {
   if (!secondaryBoardAction(order.status, order.mode, order.paidAt !== null, isOutsideRiderOrder(order))) return null;
-  return order.totalCents - (order.riderKeepsCents ?? 0);
+  return amountDueOf(order) - (order.riderKeepsCents ?? 0);
 }
 
 /** "Rider owes Rs 4,515" — the amber words beside an Out card's total. */
@@ -206,7 +207,7 @@ export function riderOwesText(cents: number): string {
 
 /** Send out's money, before it is sent: what the customer pays, what the rider keeps, what he hands the shop. */
 export interface SendOutSplit {
-  /** The stored total: CUSTOMER PAYS. */
+  /** The stored total, less any Cheese Cash (app) on it (0058): CUSTOMER PAYS. */
   customerPaysCents: number;
   /** What Send out will freeze for him (Order.riderKeepsCents). */
   keepsCents: number;
@@ -225,13 +226,14 @@ export interface SendOutSplit {
  */
 export function sendOutSplit(
   snap: {
-    order: { readonly totalCents: number };
+    order: { readonly totalCents: number; readonly appCreditCents?: number | null };
     items: ReadonlyArray<{ readonly menuItemName?: string | null; readonly lineTotalCents: number }>;
     discounts?: ReadonlyArray<{ readonly freeOrder?: boolean }>;
   },
   opts: { riderAlreadyPaid?: boolean } = {},
 ): SendOutSplit {
-  const total = snap.order.totalCents;
+  // What the customer pays him: the bill less any Cheese Cash (app) on it (0058), as sendOutOrder caps it.
+  const total = amountDueOf(snap.order);
   const free = snap.discounts?.some((d) => d.freeOrder === true) === true;
   const charge = deliveryChargeLinesCents(snap);
   const keeps = opts.riderAlreadyPaid === true ? 0 : free ? charge : Math.min(charge, total);

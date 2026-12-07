@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn } from '@cheeseoclock/ui';
 import { Banknote, CheckCircle2, CreditCard, PackageX, Smartphone, X } from 'lucide-react';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { amountDueOf, formatCents } from '@cheeseoclock/pos-domain';
 import { ipc } from '../../ipc/client';
 import { useToast } from '../../components/toast/ToastProvider';
 import { isOutsideRiderOrder, riderKeepsNothingWhy, type OrderSnapshot, type PaymentMethod } from '@cheeseoclock/shared-types';
@@ -99,8 +99,10 @@ export function MarkDeliveredDialog({ snap, onClose, onDone, riderPaidOnly: ride
   // What he keeps, frozen at Send out; never worked out again from the lines.
   // Not sent out yet (Paid now): what the Send out box showed, which Send out freezes.
   const keepCents = sendOutFirst ? sendOutFirst.keepsCents : outside ? (order.riderKeepsCents ?? 0) : 0;
+  // What the customer still pays: the bill less any Cheese Cash (app) on it (0058; the till settles that itself).
+  const customerPaysCents = amountDueOf(order);
   // What the rider hands the shop: the food total.
-  const takeCents = order.totalCents - keepCents;
+  const takeCents = customerPaysCents - keepCents;
   // Foodpanda settles its own orders: the only method for one, and never offered for anything else.
   const isFoodpanda = order.mode === 'foodpanda';
   const [method, setMethod] = useState<PaymentMethod>(isFoodpanda ? 'foodpanda' : 'cash');
@@ -142,7 +144,7 @@ export function MarkDeliveredDialog({ snap, onClose, onDone, riderPaidOnly: ride
         // A refused item: the till keeps its part refund as owed until it is done.
         return ipc.orders.markDelivered({
           orderId: order.id,
-          payment: { method, amountCents: order.totalCents, tenderedCents: null, referenceNo },
+          payment: { method, amountCents: customerPaysCents, tenderedCents: null, referenceNo },
           riderKeepsCents,
           ...(refuse ? { refusedItem: true } : {}),
         });
@@ -174,7 +176,7 @@ export function MarkDeliveredDialog({ snap, onClose, onDone, riderPaidOnly: ride
             ? `Payment taken · ${formatCents(dueCents)} · it stays with the kitchen`
           : alreadyPaid
             ? `Marked ${verb}`
-            : order.totalCents === 0
+            : customerPaysCents === 0
               ? `${verbCap} · nothing to pay`
               : `${verbCap} · payment taken`,
         ...change,
@@ -249,7 +251,7 @@ export function MarkDeliveredDialog({ snap, onClose, onDone, riderPaidOnly: ride
           { key: 'jazzcash', label: 'JazzCash', icon: Smartphone },
         ];
   // Exact, then the same notes Pay offers (tenderAmounts quickCashRupees: one rule), of what this dialog takes.
-  const quickNotes = outside ? quickCashRupees(takeCents) : quickCashRupees(order.totalCents);
+  const quickNotes = outside ? quickCashRupees(takeCents) : quickCashRupees(customerPaysCents);
 
   return (
     <Dialog.Root open onOpenChange={(o) => !o && close()}>
@@ -303,7 +305,7 @@ export function MarkDeliveredDialog({ snap, onClose, onDone, riderPaidOnly: ride
               <dl className="mb-2 space-y-1 px-1 text-sm text-stone-600 dark:text-stone-300">
                 <div className="flex justify-between gap-3">
                   <dt>Customer pays</dt>
-                  <dd className="font-mono">{formatCents(order.totalCents)}</dd>
+                  <dd className="font-mono">{formatCents(customerPaysCents)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   {keepCents > 0 ? (

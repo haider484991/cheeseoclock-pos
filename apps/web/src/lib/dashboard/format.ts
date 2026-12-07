@@ -169,6 +169,8 @@ export const METHOD_WORDS: Record<string, string> = {
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank transfer',
   foodpanda: 'foodpanda',
+  // APP CREDIT (phase 2): an app order's Cheese Cash on the till's bill, never drawer cash.
+  app_credit: 'Cheese Cash (app)',
 };
 
 export const STATUS_WORDS: Record<string, string> = {

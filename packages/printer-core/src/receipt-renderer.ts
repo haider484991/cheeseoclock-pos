@@ -434,7 +434,47 @@ const METHOD_LABEL: Record<string, string> = {
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank Transfer',
   foodpanda: 'Foodpanda',
+  app_credit: 'Cheese Cash (app)',
 };
+
+/**
+ * Cheese Cash (app) an app order spent (0058; the rewards app's phase 2):
+ * whole paisa, 0 on every other order — whose paper is then byte for byte as
+ * before. The bill keeps its whole total (and its tax); the credit prints as
+ * its own line under it, and what the customer pays is the total less it.
+ * Its settlement (a payment row 'app_credit') is that line, never money taken.
+ */
+const APP_CREDIT_PAPER = 'Cheese Cash (app)';
+
+function appCreditOnPaper(order: OrderSnapshot['order']): number {
+  const v = order.appCreditCents;
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? Math.min(v, order.totalCents) : 0;
+}
+
+/** The credit under the bill's total (0058): "Cheese Cash (app)  - 200.00". None: no line. */
+function appendAppCreditLine(b: EscPosBuilder, order: OrderSnapshot['order']): void {
+  const credit = appCreditOnPaper(order);
+  if (credit > 0) b.bold(true).line(APP_CREDIT_PAPER, `- ${money(credit)}`).bold(false);
+}
+
+/** Is a payment row the credit's settlement (not money the customer handed over)? */
+function isCreditRow(p: { method: string }): boolean {
+  return p.method === 'app_credit';
+}
+
+/** Money rows only: never the credit's own rows (its reversal on a refund is no money handed back). */
+function moneyRows<P extends { method: string }>(rows: ReadonlyArray<P>): P[] {
+  return rows.filter((p) => !isCreditRow(p));
+}
+
+/**
+ * A refund's Cheese Cash (app) going back to the app: "Cheese Cash (app) back to the app  200.00". None: no line.
+ * The rows as a refund slip lists them (what went back, above 0) or as the order's payments (the reversal, below 0).
+ */
+function appendCreditBackLine(b: EscPosBuilder, rows: ReadonlyArray<{ method: string; amountCents: number }>): void {
+  const back = Math.abs(sumOf(rows.filter((p) => isCreditRow(p))));
+  if (back > 0) b.line(`${APP_CREDIT_PAPER} back to the app`, money(back));
+}
 
 /**
  * One customer-facing paper: a RECEIPT, a BILL - NOT PAID, a REFUND slip or
@@ -583,7 +623,7 @@ function appendTitle(
     case 'refund':
       if (!refund) break;
       big('REFUND');
-      b.bold(true).doubleHeight(true).wrappedText(`Rs ${money(sumOf(refund.rows))} RETURNED`, width);
+      b.bold(true).doubleHeight(true).wrappedText(`Rs ${money(sumOf(moneyRows(refund.rows)))} RETURNED`, width);
       b.doubleHeight(false).bold(false);
       return;
     case 'bill': {
@@ -714,17 +754,20 @@ function appendSaleBody(
     appendTotalsRule(b, dup, width);
     b.bold(true).doubleHeight(true).line('TOTAL', `Rs ${money(order.totalCents)}`);
     b.bold(false).doubleHeight(false);
+    appendAppCreditLine(b, order);
     appendIncludedTaxLine(b, snapshot);
     appendByCardLine(b, snapshot);
   }
+  const credit = appCreditOnPaper(order);
   // What an outside rider keeps and hands in: the shop's copy only.
   if (shopCopy) appendOutsideRiderLines(b, snapshot, width);
   b.rule();
 
-  // Money taken, then money given back.
+  // Money taken, then money given back. The credit's own row is the line above, not money taken.
   const taken = payments.filter((p) => p.amountCents > 0);
   const refunds = payments.filter((p) => p.amountCents < 0);
   for (const p of taken) {
+    if (isCreditRow(p)) continue;
     b.line(METHOD_LABEL[p.method] ?? p.method, money(p.amountCents));
     // foodpanda's own order number, when it was typed at Pay.
     if (p.method === 'foodpanda' && p.referenceNo) b.line('foodpanda order #', p.referenceNo);
@@ -737,12 +780,14 @@ function appendSaleBody(
     b.line('Tendered', money(cash.tenderedCents));
     b.line('Change', money(Math.max(0, cash.tenderedCents - cash.amountCents)));
   }
-  for (const r of refunds) {
+  // Money given back; the credit's reversal is its own line (it goes back to the app, not over the counter).
+  for (const r of moneyRows(refunds)) {
     const at = new Date(r.paidAt);
     b.line(`Refund ${formatClock(at)} ${METHOD_LABEL[r.method] ?? r.method}`, money(r.amountCents));
   }
-  const takenCents = sumOf(taken);
-  const refundedCents = -sumOf(refunds);
+  appendCreditBackLine(b, refunds);
+  const takenCents = sumOf(moneyRows(taken));
+  const refundedCents = -sumOf(moneyRows(refunds));
   if (refunds.length > 0) {
     b.bold(true).line('NET PAID', money(takenCents - refundedCents)).bold(false);
   }
@@ -751,7 +796,9 @@ function appendSaleBody(
   if (doc === 'receipt') {
     appendPaidState(b, snapshot, taken, refunds, dup, width);
   } else {
-    appendDueState(b, snapshot, takenCents, settledOut ? riderCollectsCents(snapshot) : order.totalCents - takenCents, width);
+    // Owed: the total less the credit and the money taken (the credit's row, if any, is not money).
+    const takenMoney = sumOf(taken.filter((p) => !isCreditRow(p)));
+    appendDueState(b, snapshot, takenMoney, settledOut ? riderCollectsCents(snapshot) : order.totalCents - credit - takenMoney, width);
   }
 
   if (shopCopy) {
@@ -836,8 +883,18 @@ function appendDeliveryTotals(
   b.bold(true).line('FOOD TOTAL (with tax)', `Rs ${money(bill.foodTotalCents)}`).bold(false);
   b.line('Delivery charge', money(bill.deliveryChargeCents));
   appendTotalsRule(b, dup, width);
-  b.bold(true).doubleHeight(true).line('CUSTOMER PAYS', `Rs ${money(bill.customerPaysCents)}`);
-  b.bold(false).doubleHeight(false);
+  const credit = appCreditOnPaper(snapshot.order);
+  if (credit > 0) {
+    // Cheese Cash (app) on it (0058): the whole bill in plain size, the credit under it, and the big
+    // number is what the customer actually pays — a rider reading the headline never asks for the credit.
+    b.bold(true).line('BILL TOTAL', `Rs ${money(bill.customerPaysCents)}`).bold(false);
+    appendAppCreditLine(b, snapshot.order);
+    b.bold(true).doubleHeight(true).line('CUSTOMER PAYS', `Rs ${money(Math.max(0, bill.customerPaysCents - credit))}`);
+    b.bold(false).doubleHeight(false);
+  } else {
+    b.bold(true).doubleHeight(true).line('CUSTOMER PAYS', `Rs ${money(bill.customerPaysCents)}`);
+    b.bold(false).doubleHeight(false);
+  }
   appendIncludedTaxLine(b, snapshot);
   appendByCardLine(b, snapshot);
 }
@@ -876,9 +933,13 @@ function appendByCardLine(b: EscPosBuilder, snapshot: OrderSnapshot): void {
   const { order } = snapshot;
   if (order.paidAt !== null) return;
   const groups = billsByMethod(order);
+  // With Cheese Cash (app) on it (0058): what is left to pay that way — the credit is that many
+  // rupees off whichever way (pos-domain creditReducedQuote), "Rest by card / wallet".
+  const credit = appCreditOnPaper(order);
+  const rest = (bill: number) => Math.max(0, bill - credit);
   for (const g of groups) {
-    const label = g.methods.length === RATED_PAYMENT_METHODS.length ? 'By card / wallet' : `By ${waysOnPaper(g.methods)}`;
-    b.line(label, `Rs ${money(g.totalCents)}`);
+    const ways = g.methods.length === RATED_PAYMENT_METHODS.length ? 'card / wallet' : waysOnPaper(g.methods);
+    b.line(credit > 0 ? `Rest by ${ways}` : `By ${ways}`, `Rs ${money(rest(g.totalCents))}`);
   }
 }
 
@@ -892,7 +953,8 @@ function appendPaidState(
   width: PrinterWidth,
 ): void {
   const { order } = snapshot;
-  const refundedCents = -sumOf(refunds);
+  // Money handed back only: the credit's reversal went back to the app (its own line above).
+  const refundedCents = -sumOf(moneyRows(refunds));
   const lastRefund = refunds.reduce<string | null>((m, p) => (m === null || p.paidAt > m ? p.paidAt : m), null);
   const suffix = dup ? ' (DUPLICATE)' : '';
   if (order.status === 'refunded') {
@@ -947,7 +1009,8 @@ function deliveryPaidLine(order: OrderSnapshot['order']): string | null {
  */
 function billDueCents(snapshot: OrderSnapshot): number {
   if (riderSettledWhileOut(snapshot.order)) return riderCollectsCents(snapshot);
-  return snapshot.order.totalCents - sumOf(snapshot.payments.filter((p) => p.amountCents > 0));
+  const money = sumOf(snapshot.payments.filter((p) => p.amountCents > 0 && !isCreditRow(p)));
+  return snapshot.order.totalCents - appCreditOnPaper(snapshot.order) - money;
 }
 
 /**
@@ -965,7 +1028,8 @@ function customerViewOf(s: OrderSnapshot): OrderSnapshot {
  * went back through him (a part refund at the door, order-edit finding #4).
  */
 function riderCollectsCents(s: OrderSnapshot): number {
-  return s.order.totalCents + sumOf(s.payments.filter((p) => p.amountCents < 0));
+  // Less any Cheese Cash (app) on it (0058): the customer never pays that part.
+  return s.order.totalCents - appCreditOnPaper(s.order) + sumOf(s.payments.filter((p) => p.amountCents < 0));
 }
 
 /**
@@ -1017,10 +1081,12 @@ function appendOutsideRiderLines(b: EscPosBuilder, snapshot: OrderSnapshot, widt
     b.bold(true).wrappedText('RIDER GIVES THE SHOP NOTHING', width).bold(false);
     return;
   }
-  const handsIn = `Rs ${money(order.totalCents - keep)}`;
+  // What the customer pays him (the total less any Cheese Cash (app), 0058), less his keep.
+  const customerPays = order.totalCents - appCreditOnPaper(order);
+  const handsIn = `Rs ${money(customerPays - keep)}`;
   b.bold(true).line(order.paidAt ? 'RIDER PAID THE SHOP' : 'RIDER GIVES THE SHOP', handsIn).bold(false);
   if (riderSettledWhileOut(order)) {
-    const refunded = order.totalCents - riderCollectsCents(snapshot);
+    const refunded = customerPays - riderCollectsCents(snapshot);
     if (refunded > 0) b.line('Refunded to the rider', money(refunded));
   }
 }
@@ -1063,14 +1129,16 @@ function appendRefundBody(
   width: PrinterWidth,
 ): void {
   const { order, payments } = snapshot;
-  const returned = sumOf(refund.rows);
+  // The money handed back: never the Cheese Cash (app) reversal, which goes back to the app.
+  const returned = sumOf(moneyRows(refund.rows));
   appendOrderMeta(b, snapshot);
   b.text(`Refunded ${formatDateTime(refund.refundedAt)}`).newline();
   b.line(`Sale ${formatDateTime(new Date(order.paidAt ?? order.createdAt))}`, `Cashier: ${paperCashierName(snapshot)}`);
   b.rule();
-  for (const r of refund.rows) {
+  for (const r of moneyRows(refund.rows)) {
     b.line(`${METHOD_LABEL[r.method] ?? r.method} refund`, money(r.amountCents));
   }
+  appendCreditBackLine(b, refund.rows);
   if (refund.reason) b.wrappedText(`Reason: ${refund.reason}`, width);
   if (refund.refundedByName) b.wrappedText(`Refunded by: ${refund.refundedByName}`, width);
   if (refund.approvedByName) b.wrappedText(`Approved by: ${refund.approvedByName}`, width);
@@ -1295,7 +1363,9 @@ function taxLinesOf(snapshot: OrderSnapshot): Array<[string, number]> {
 /** "CASH", "CARD + CASH": the methods money came in by, biggest first. */
 function paidMethods(taken: OrderSnapshot['payments']): string {
   const byMethod = new Map<string, number>();
-  for (const p of taken) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amountCents);
+  // Cheese Cash (app) (0058) only when nothing else paid it: "PAID - CASH" with the credit's line above.
+  const money = taken.filter((p) => !isCreditRow(p));
+  for (const p of money.length > 0 ? money : taken) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amountCents);
   return [...byMethod.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([m]) => (METHOD_LABEL[m] ?? m).toUpperCase())

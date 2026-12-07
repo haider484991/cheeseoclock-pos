@@ -29,8 +29,14 @@ export const COUNTED = `o.deleted_at IS NULL AND o.paid_at IS NOT NULL AND o.sta
 export const REFUNDED = `COALESCE((SELECT -SUM(rp.amount_cents) FROM payments rp
                     WHERE rp.order_id = o.id AND rp.amount_cents < 0 AND rp.deleted_at IS NULL), 0)`;
 
-export function paymentGroup(method: string): ReportPaymentGroup {
+/**
+ * The owner's group of a way of paying. null for 'app_credit' (0058): an app
+ * order's Cheese Cash is no money taken, so it joins no group and bears no
+ * payment fee (Reports show it on its own).
+ */
+export function paymentGroup(method: string): ReportPaymentGroup | null {
   if (method === 'cash' || method === 'card' || method === 'foodpanda') return method;
+  if (method === 'app_credit') return null;
   return 'transfer'; // easypaisa, jazzcash, bank_transfer
 }
 

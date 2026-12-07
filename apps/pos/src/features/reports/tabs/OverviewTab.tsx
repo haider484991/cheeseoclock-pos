@@ -6,7 +6,7 @@
  * strip, the 12-month chart and the weekly sheet here.
  */
 import type { ReactNode } from 'react';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { APP_CREDIT_LABEL, formatCents } from '@cheeseoclock/pos-domain';
 import type { ReportOverviewTab, ReportTrends } from '@cheeseoclock/shared-types';
 import { changeOf, PAYMENT_LABEL, PAYMENT_ORDER, percentOf, websiteVsTill } from '../reportFormat';
 import { DataTable, Kpi, Note, Panel } from '../reportUi';
@@ -168,6 +168,13 @@ export function Summary({ report }: { report: Pick<ReportOverviewTab, 'kpis' | '
                     <ShareBar value={k.payments[g]} total={k.netSalesCents} tone="emerald" />
                   </li>
                 ))}
+                {(k.appCreditCents ?? 0) !== 0 && (
+                  // The app's Cheese Cash (0058): part of these sales, but no money came in for it.
+                  <li className="flex justify-between text-sm text-stone-500" data-testid="report-app-credit">
+                    <span>{APP_CREDIT_LABEL} — no money taken</span>
+                    <span className="tabular-nums">{formatCents(k.appCreditCents ?? 0)}</span>
+                  </li>
+                )}
                 {k.unrecordedPaymentCents !== 0 && (
                   <li className="flex justify-between text-sm text-stone-500">
                     <span>No method recorded</span>

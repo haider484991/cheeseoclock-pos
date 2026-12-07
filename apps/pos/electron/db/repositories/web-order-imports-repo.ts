@@ -46,6 +46,15 @@ export function markWebOrderAcked(db: AppDatabase, webOrderId: string, at: strin
 }
 
 /**
+ * last_pushed_status once a full refund (or a delete) of an order the website
+ * already holds as delivered has been told to it as 'cancelled'. The customer's
+ * tracker stays 'delivered' (the website keeps it final), but an app order's
+ * Cheese Cash is settled as cancelled there: what it spent comes back, its
+ * cashback is taken back. Told once; a final state like 'delivered'.
+ */
+export const REFUND_TOLD = 'refund_told';
+
+/**
  * The website answered a status push for this order: `status` is what it now
  * holds (the status pushed, or the final one it kept), so the till stops
  * pushing it. Any answer is also the website's confirmation that it has the
@@ -85,6 +94,12 @@ interface UnackedRaw {
  * first: imported since `sinceIso`, not confirmed, not cancelled on the
  * website. The ack retry goes through them on every poll (it stops at the
  * first failure). Rides on idx_web_imports_unacked.
+ *
+ * An order carrying Cheese Cash (app) is asked about for 3 days (0058): the
+ * website expires one this till claimed only on this till's own poll, which
+ * asks about it first — so one billed with the credit off whose ack was lost
+ * (laptop shut at closing) is confirmed, never cancelled with the credit
+ * handed back as well.
  */
 export function listUnackedImports(db: AppDatabase, sinceIso: string, limit = 25): UnackedImport[] {
   const rows = db
@@ -97,7 +112,9 @@ export function listUnackedImports(db: AppDatabase, sinceIso: string, limit = 25
           AND wi.acked_at IS NULL
           AND wi.site_cancelled_at IS NULL
           AND wi.pos_order_id IS NOT NULL
-          AND wi.imported_at >= ?
+          AND (wi.imported_at >= ?
+               OR (IFNULL(o.app_credit_cents, 0) > 0
+                   AND wi.imported_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days')))
         ORDER BY wi.imported_at
         LIMIT ?`,
     )
@@ -176,7 +193,7 @@ export interface UnseenWebOrder {
   customerName: string | null;
   webOrderId: string;
   fulfilment: WebFulfilment;
-  /** The till's own total. */
+  /** What the customer pays the till: its own total, less any Cheese Cash (app) spent on it (0058). */
   totalCents: number;
   /** What the website showed the customer (NULL on a row imported before 0046). */
   webTotalCents: number | null;
@@ -190,6 +207,7 @@ interface UnseenRaw {
   web_order_id: string;
   mode: string;
   total_cents: number;
+  app_credit_cents: number | null;
   web_total_cents: number | null;
   imported_at: string;
 }
@@ -204,7 +222,7 @@ export function unseenWebOrders(db: AppDatabase, sinceIso: string): UnseenWebOrd
   const rows = db
     .prepare(
       `SELECT wi.pos_order_id, wi.web_order_id, wi.web_total_cents, wi.imported_at,
-              o.order_number, o.customer_name_snapshot, o.mode, o.total_cents
+              o.order_number, o.customer_name_snapshot, o.mode, o.total_cents, o.app_credit_cents
          FROM web_order_imports wi
          JOIN orders o ON o.id = wi.pos_order_id
         WHERE wi.status = 'imported'
@@ -221,7 +239,8 @@ export function unseenWebOrders(db: AppDatabase, sinceIso: string): UnseenWebOrd
     customerName: r.customer_name_snapshot,
     webOrderId: r.web_order_id,
     fulfilment: r.mode === 'takeaway' ? 'pickup' : 'delivery',
-    totalCents: Number(r.total_cents),
+    // The website's total is the bill less the Cheese Cash: compared with what the customer pays.
+    totalCents: Number(r.total_cents) - Number(r.app_credit_cents ?? 0),
     webTotalCents: r.web_total_cents === null ? null : Number(r.web_total_cents),
     importedAt: r.imported_at,
   }));

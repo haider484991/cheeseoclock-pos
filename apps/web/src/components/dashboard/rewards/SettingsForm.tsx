@@ -11,6 +11,7 @@ import {
   parseField,
   pathKey,
   settingsPatch,
+  spendNote,
   turnsRewardsOn,
   valueAt,
   withValueAt,
@@ -22,7 +23,8 @@ import { DoneBox, ErrorBox, INPUT, LABEL, MainButton, PLAIN_BUTTON, postJson } f
 /**
  * Every rewards setting in plain words (lib/dashboard/rewards-form.ts), the owner's reason, and one Save. Only what
  * changed is sent (a group whole); the rewards server checks it all again and keeps a history row with the owner's
- * dashboard login. Switching rewards on asks first. Spin & Win and spending Cheese Cash are shown locked.
+ * dashboard login. Switching rewards on asks first. Spin & Win is locked unless the Worker clears it; under the Spend switch, whether the
+ * till bills Cheese Cash yet (`tillBillsCredit`, the till that last beat announced 'app_credit').
  */
 
 const UNIT: Partial<Record<SettingField['kind'], string>> = {
@@ -50,13 +52,14 @@ function build(
   settings: RewardSettings,
   texts: Record<string, string>,
   switches: Record<string, boolean>,
+  spinCleared: boolean,
 ): { next: RewardSettings; errors: Record<string, string> } {
   let next = settings;
   const errors: Record<string, string> = {};
   for (const g of SETTING_GROUPS) {
     for (const f of g.fields) {
       const key = pathKey(f.path);
-      const locked = lockedReason(f) !== null;
+      const locked = lockedReason(f, spinCleared) !== null;
       if (f.kind === 'switch') {
         const was = valueAt(settings, f.path) === true;
         const now = switches[key] === true;
@@ -74,7 +77,18 @@ function build(
   return { next, errors };
 }
 
-export function SettingsForm({ settings, proposals }: { settings: RewardSettings; proposals: RewardSettings }) {
+export function SettingsForm({
+  settings,
+  proposals,
+  tillBillsCredit = false,
+  spinCleared = false,
+}: {
+  settings: RewardSettings;
+  proposals: RewardSettings;
+  tillBillsCredit?: boolean;
+  /** REWARDS_SPIN_CLEARED on the Worker: Spin & Win may be switched on here. */
+  spinCleared?: boolean;
+}) {
   const router = useRouter();
   const [texts, setTexts] = useState(() => initialTexts(settings));
   const [switches, setSwitches] = useState(() => initialSwitches(settings));
@@ -85,7 +99,7 @@ export function SettingsForm({ settings, proposals }: { settings: RewardSettings
   const [confirming, setConfirming] = useState(false);
   const [shownErrors, setShownErrors] = useState<Record<string, string>>({});
 
-  const { next, errors } = useMemo(() => build(settings, texts, switches), [settings, texts, switches]);
+  const { next, errors } = useMemo(() => build(settings, texts, switches, spinCleared), [settings, texts, switches, spinCleared]);
   const patch = useMemo(() => settingsPatch(settings, next), [settings, next]);
   const changed = Object.keys(patch).length;
 
@@ -119,7 +133,7 @@ export function SettingsForm({ settings, proposals }: { settings: RewardSettings
             {g.fields.map((f) => {
               const key = pathKey(f.path);
               const id = `rw-${key.replace(/\./g, '-')}`;
-              const locked = lockedReason(f);
+              const locked = lockedReason(f, spinCleared);
               const plan = valueAt(proposals, f.path);
               const showPlan = JSON.stringify(plan) !== JSON.stringify(valueAt(settings, f.path)) && plan !== undefined;
               if (f.kind === 'switch') {
@@ -131,6 +145,7 @@ export function SettingsForm({ settings, proposals }: { settings: RewardSettings
                       <span className="block font-medium text-dash-ink">{f.label}</span>
                       {locked ? <span className="block text-xs text-dash-muted">{locked}</span> : null}
                       {f.help && !locked ? <span className="block text-xs text-dash-muted">{f.help}</span> : null}
+                      {key === 'spendEnabled' ? <span className="block text-xs text-dash-muted">{spendNote(tillBillsCredit)}</span> : null}
                     </label>
                     <input
                       id={id}

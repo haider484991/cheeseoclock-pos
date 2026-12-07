@@ -211,6 +211,10 @@ function kpiRows(k: ReportKpis, p: ReportKpis | null): CsvCell[][] {
     row('Not paid yet (orders)', (x) => x.unpaidCount, false),
     row('Not paid yet Rs', (x) => x.unpaidCents, true),
     ...PAYMENT_ORDER.map((g) => row(`Paid by ${PAYMENT_LABEL[g]} Rs`, (x) => x.payments[g], true)),
+    // The app's Cheese Cash (0058): only when there is some, so every other file is as before.
+    ...((k.appCreditCents ?? 0) !== 0 || (p?.appCreditCents ?? 0) !== 0
+      ? [row('Cheese Cash (app), no money taken Rs', (x) => x.appCreditCents ?? 0, true)]
+      : []),
     row('No payment method recorded Rs', (x) => x.unrecordedPaymentCents, true),
   ];
 }
@@ -920,6 +924,9 @@ const PRINT_PARTS: { [K in ReportTab]: PrintPart<K> } = {
       money(k.payments[g]),
       esc(percentOf(k.payments[g], k.netSalesCents)),
     ]);
+    if ((k.appCreditCents ?? 0) !== 0) {
+      payRows.push(['Cheese Cash (app), no money taken', money(k.appCreditCents ?? 0), esc(percentOf(k.appCreditCents ?? 0, k.netSalesCents))]);
+    }
     if (k.unrecordedPaymentCents !== 0) payRows.push(['No method recorded', money(k.unrecordedPaymentCents), '']);
     parts.push(
       `<section class="two"><div><h2>How customers paid</h2>${table(['Paid by', 'Amount', 'Share'], payRows, [1, 2])}</div>` +

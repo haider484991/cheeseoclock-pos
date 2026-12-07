@@ -220,3 +220,36 @@ describe('a category’s own % (v0.7.50, WEBSITE DISCOUNT BY CATEGORY)', () => {
     expect(blockPickupOf({ offered: true, percent: 10, categoryPercents: twelve })?.categoryPercents).toHaveLength(10);
   });
 });
+
+describe('APP CREDIT (phase 2): the till that last beat bills an app order’s Cheese Cash', () => {
+  const beat = {
+    accepting_orders: true,
+    updated_at: ago(5_000),
+    pickup: true,
+    pickup_discount_pct: 10,
+    delivery_discount: true,
+    category_discount: true,
+  };
+
+  it('appCreditBilled only when its last beat said app_credit — open or closed, fresh or quiet', () => {
+    for (const row of [beat, { ...beat, accepting_orders: false }, { ...beat, updated_at: ago(HEARTBEAT_STALE_MS + 1_000) }]) {
+      expect(evaluateStatus({ ...row, app_credit: true }, NOW).appCreditBilled).toBe(true);
+    }
+    // The checkout still needs an open, fresh shop: a quiet till is closed whatever it bills.
+    expect(evaluateStatus({ ...beat, app_credit: true, updated_at: ago(HEARTBEAT_STALE_MS + 1_000) }, NOW).acceptingOrders).toBe(false);
+  });
+
+  it('an older till (no word, false or null): no key at all, every status exactly as before', () => {
+    const before = evaluateStatus(beat, NOW);
+    for (const app_credit of [false, null, undefined]) {
+      const s = evaluateStatus({ ...beat, app_credit }, NOW);
+      expect(s).not.toHaveProperty('appCreditBilled');
+      expect(s).toEqual(before);
+    }
+    expect(evaluateStatus(null, NOW)).not.toHaveProperty('appCreditBilled');
+    // The key adds nothing else.
+    const { appCreditBilled, ...rest } = evaluateStatus({ ...beat, app_credit: true }, NOW);
+    expect(appCreditBilled).toBe(true);
+    expect(rest).toEqual(before);
+  });
+});

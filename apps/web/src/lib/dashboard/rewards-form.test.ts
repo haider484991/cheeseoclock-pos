@@ -1,17 +1,20 @@
 /**
  * The dashboard's rewards settings form in plain words (lib/dashboard/rewards-form.ts): every setting the rewards
- * server keeps has one box, the boxes read and write whole paisa and basis points (never a float), Spin & Win and
- * spending stay locked, a save sends only what changed, and the history reads in words.
+ * server keeps has one box, the boxes read and write whole paisa and basis points (never a float), Spin & Win stays
+ * locked (spending and the credit switches are the owner's: phase 2), a save sends only what changed, the history reads
+ * in words, and the levels carry the shop's menu names.
  */
 import { DEFAULT_SETTINGS, REWARD_SWITCHES, SAFE_FALLBACK_SETTINGS, type RewardSettings } from '@cheeseoclock/rewards-shared';
 import { describe, expect, it } from 'vitest';
 import {
   ACTION_WORD,
   ALL_FIELDS,
+  LEVEL_WORD,
   LOCKED_SWITCHES,
+  NEEDS_SPEND,
   SETTING_GROUPS,
-  SPEND_LOCKED,
-  CREDIT_LOCKED,
+  SPEND_TILL_READY,
+  SPEND_TILL_WAITING,
   SPIN_LOCKED,
   actorWord,
   bpsToPercentText,
@@ -19,12 +22,14 @@ import {
   describeChange,
   fieldText,
   formatValue,
+  levelWords,
   lockedReason,
   parseField,
   pathKey,
   percentToBps,
   rupeesToCents,
   settingsPatch,
+  spendNote,
   turnsRewardsOn,
   valueAt,
   withValueAt,
@@ -65,7 +70,7 @@ describe('every setting has one box', () => {
   });
 });
 
-describe('locked: Spin & Win (a lawyer first) and spending Cheese Cash (a till update first)', () => {
+describe('locked: Spin & Win only (a lawyer first)', () => {
   it('the spin switch and every spin number are locked with the lawyer note', () => {
     expect(lockedReason(field('spinEnabled'))).toBe(SPIN_LOCKED);
     const spin = SETTING_GROUPS.find((g) => g.id === 'spin');
@@ -76,13 +81,61 @@ describe('locked: Spin & Win (a lawyer first) and spending Cheese Cash (a till u
     }
   });
 
-  it('spending and the credit-giving switches are locked; the rest can be changed', () => {
-    expect(lockedReason(field('spendEnabled'))).toBe(SPEND_LOCKED);
-    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled']) expect(lockedReason(field(key)), key).toBe(CREDIT_LOCKED);
-    expect(Object.keys(LOCKED_SWITCHES).sort()).toEqual(['lateApologyEnabled', 'referEnabled', 'spendEnabled', 'spinEnabled', 'welcomeEnabled']);
-    for (const key of ['rewardsEnabled', 'levelsEnabled']) {
+  it('REWARDS_SPIN_CLEARED lifts the Spin lock, and only that lock', () => {
+    expect(lockedReason(field('spinEnabled'), true)).toBeNull();
+    const spin = SETTING_GROUPS.find((g) => g.id === 'spin');
+    for (const f of spin?.fields ?? []) expect(lockedReason(f, true), pathKey(f.path)).toBeNull();
+  });
+
+  it('phase 2 (APP CREDIT): spending and the credit-giving switches are the owner’s; only Spin stays locked', () => {
+    expect(Object.keys(LOCKED_SWITCHES)).toEqual(['spinEnabled']);
+    for (const key of ['spendEnabled', 'welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'rewardsEnabled', 'levelsEnabled']) {
       expect(lockedReason(field(key)), key).toBeNull();
     }
+    // The credit switches say they need Spend on (the rewards server refuses them otherwise).
+    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled']) expect(field(key).help, key).toBe(NEEDS_SPEND);
+  });
+
+  it('the Spend switch says whether the till that last beat bills Cheese Cash', () => {
+    expect(spendNote(true)).toBe(SPEND_TILL_READY);
+    expect(spendNote(false)).toBe(SPEND_TILL_WAITING);
+    expect(SPEND_TILL_WAITING).toMatch(/till update/);
+  });
+});
+
+describe('levels carry the shop’s menu names (keys unchanged)', () => {
+  it('LEVEL_WORD: cheddar, gouda, parmesan are Crispy Signature, Cheesy Star, Crown Crust', () => {
+    expect(LEVEL_WORD).toEqual({ cheddar: 'Crispy Signature', gouda: 'Cheesy Star', parmesan: 'Crown Crust' });
+  });
+
+  it('the form says the menu names, and no label or help names a cheese level', () => {
+    expect(field('levelsEnabled').label).toBe('Levels (Cheesy Star and Crown Crust)');
+    expect(field('levelCashbackBps.cheddar').label).toBe('Crispy Signature level cashback');
+    expect(field('levelCashbackBps.gouda').label).toBe('Cheesy Star level cashback');
+    expect(field('levelCashbackBps.parmesan').label).toBe('Crown Crust level cashback');
+    expect(field('levelThresholds.gouda').label).toBe('Orders for Cheesy Star');
+    expect(field('levelThresholds.parmesan').label).toBe('Orders for Crown Crust');
+    for (const f of ALL_FIELDS) expect(`${f.label} ${f.help ?? ''}`, pathKey(f.path)).not.toMatch(/cheddar|gouda|parmesan/i);
+    for (const g of SETTING_GROUPS) expect(`${g.title} ${g.locked ?? ''}`, g.id).not.toMatch(/cheddar|gouda|parmesan/i);
+  });
+
+  it('the keys stay the settings’ own (cheddar, gouda, parmesan)', () => {
+    const levelPaths = ALL_FIELDS.filter((f) => f.path[0] === 'levelCashbackBps' || f.path[0] === 'levelThresholds').map((f) => pathKey(f.path));
+    expect(levelPaths.sort()).toEqual([
+      'levelCashbackBps.cheddar',
+      'levelCashbackBps.gouda',
+      'levelCashbackBps.parmesan',
+      'levelThresholds.gouda',
+      'levelThresholds.parmesan',
+    ]);
+  });
+
+  it('a saved change and the server’s level sentence read in the menu names', () => {
+    expect(describeChange('levelCashbackBps', { cheddar: 500, gouda: 600, parmesan: 700 }, { cheddar: 500, gouda: 650, parmesan: 700 })).toEqual([
+      'Cheesy Star level cashback: 6% → 6.5%',
+    ]);
+    expect(levelWords('Parmesan needs more orders than Gouda')).toBe('Crown Crust needs more orders than Cheesy Star');
+    expect(levelWords('Something else entirely')).toBe('Something else entirely');
   });
 });
 

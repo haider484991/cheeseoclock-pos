@@ -390,6 +390,16 @@ describe('the request context', () => {
     vi.stubEnv('REWARDS_HASH_SECRET', '');
     unavailable(() => appContext(new Request('https://site.test/api/app/v1/menu')));
   });
+
+  it('clears Spin & Win only for REWARDS_SPIN_CLEARED exactly "true"', () => {
+    const at = () => appContext(new Request('https://site.test/api/app/v1/menu')).config.spinCleared;
+    vi.stubEnv('REWARDS_SPIN_CLEARED', 'true');
+    expect(at()).toBe(true);
+    vi.stubEnv('REWARDS_SPIN_CLEARED', 'yes');
+    expect(at()).toBe(false);
+    vi.stubEnv('REWARDS_SPIN_CLEARED', '');
+    expect(at()).toBe(false);
+  });
 });
 
 describe('dashboardOwnerContext', () => {

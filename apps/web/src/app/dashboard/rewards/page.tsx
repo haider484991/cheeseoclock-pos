@@ -40,9 +40,10 @@ export default async function RewardsOverviewPage() {
   const s = got.data;
   const on = s.settings.rewardsEnabled;
   const extras = [
+    s.settings.spendEnabled ? 'Spending' : null,
     s.settings.welcomeEnabled ? 'Welcome gift' : null,
     s.settings.referEnabled ? 'Refer & Earn' : null,
-    s.settings.levelsEnabled ? 'Levels' : null,
+    s.settings.levelsEnabled ? 'Levels (Cheesy Star, Crown Crust)' : null,
     s.settings.lateApologyEnabled ? 'Sorry credit' : null,
   ].filter((x): x is string => x !== null);
 

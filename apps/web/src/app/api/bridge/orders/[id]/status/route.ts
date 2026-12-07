@@ -48,6 +48,13 @@ export async function POST(
       if (found.length === 0) {
         return Response.json({ ok: false, error: 'not_found' }, { status: 404 });
       }
+      // A full refund after delivery (the till sends 'cancelled' for void and refunded): the customer's tracker stays
+      // 'delivered', but an app order's Cheese Cash is settled as cancelled — what it spent comes back, its cashback
+      // and invite awards are taken back (APP CREDIT phase 2: the till never hands Cheese Cash back as money). Never
+      // throws; once only (the rewards server's own check); nothing happens for website orders.
+      if (found[0]!.status === 'delivered' && parsed.data.status === 'cancelled') {
+        await rewardsOnTillStatus(params.id, 'cancelled');
+      }
       return Response.json({ ok: true, data: { updated: false, finalStatus: found[0]!.status } });
     }
     // A WhatsApp customer hears of it (lib/whatsapp-updates: each status once; never fails the till's push).

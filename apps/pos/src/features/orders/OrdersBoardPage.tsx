@@ -20,7 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { amountDueOf, formatCents } from '@cheeseoclock/pos-domain';
 import { ipc } from '../../ipc/client';
 import { reprintReceipt, reprintToast } from '../printing/reprint';
 import { useToast } from '../../components/toast/ToastProvider';
@@ -575,6 +575,8 @@ function OrderCard({
 }: OrderCardProps) {
   const { order } = snap;
   const paid = order.paidAt !== null;
+  // Not paid yet: what the customer still pays — the total less any Cheese Cash (app) on it (0058).
+  const shownTotalCents = paid ? order.totalCents : amountDueOf(order);
   const lines = cardLines(snap.items);
   const itemCount = cardItemCount(snap.items);
   const flags = cardFlags(snap);
@@ -801,7 +803,7 @@ function OrderCard({
         // three did not fit side by side, and the count has no job once the food has left.
         <div className={OUT_CARD_TOTAL}>
           <span className="whitespace-nowrap font-mono text-base font-bold text-stone-900 dark:text-stone-100">
-            {formatCents(order.totalCents)}
+            {formatCents(shownTotalCents)}
           </span>
           {owes === null && <PaidChip paid={paid} />}
         </div>
@@ -809,7 +811,7 @@ function OrderCard({
         <div className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 dark:border-stone-700">
           <div className="flex items-center gap-2">
             <span className="whitespace-nowrap font-mono text-base font-bold text-stone-900 dark:text-stone-100">
-              {formatCents(order.totalCents)}
+              {formatCents(shownTotalCents)}
             </span>
             {onTakePayment ? (
               // Not paid, and the kitchen has it: the chip takes the money now (the order stays where it is).

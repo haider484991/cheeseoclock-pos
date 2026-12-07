@@ -109,7 +109,9 @@ const status = z.enum([
 const mode = z.enum(['dine_in', 'takeaway', 'delivery', 'online', 'foodpanda']);
 const channel = z.enum(['takeaway', 'delivery', 'web_pickup', 'web_delivery', 'foodpanda', 'dine_in', 'online']);
 const cameBy = z.enum(['walk_in', 'phone', 'whatsapp', 'website', 'foodpanda']);
-const method = z.enum(['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda']);
+// 'app_credit' (APP CREDIT, phase 2): an app order's Cheese Cash on the till's bill — never drawer cash. The site must
+// take it before a till sends it, or the whole push is refused.
+const method = z.enum(['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda', 'app_credit']);
 
 const lineSchema = z.object({
   id,

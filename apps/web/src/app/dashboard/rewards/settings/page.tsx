@@ -8,6 +8,8 @@ import { seesRewards } from '@/lib/dashboard/perms';
 import { dashLoginNames, loadForOwner } from '@/lib/dashboard/rewards';
 import { actorWord } from '@/lib/dashboard/rewards-form';
 import { requireUser } from '@/lib/dashboard/session';
+import { spinCleared } from '@/lib/rewards/context';
+import { getStoreStatus } from '@/lib/store-status';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Rewards settings' };
@@ -22,7 +24,8 @@ export default async function RewardsSettingsPage() {
   const got = await loadForOwner(user, (ctx) => adminGetSettings(ctx));
   if (!got.ok) return <NotReady user={user} title="Rewards settings" current="settings" message={got.message} />;
   const view = got.data;
-  const names = await dashLoginNames();
+  // APP CREDIT (phase 2): the Spend switch says whether the till that last beat bills Cheese Cash yet.
+  const [names, store] = await Promise.all([dashLoginNames(), getStoreStatus()]);
   const now = new Date();
   return (
     <RewardsShell
@@ -38,7 +41,9 @@ export default async function RewardsSettingsPage() {
         </Link>
         .
       </p>
-      <SettingsForm settings={view.settings} proposals={view.proposals} />
+      <SettingsForm settings={view.settings} proposals={view.proposals} tillBillsCredit={store.appCreditBilled === true}
+        spinCleared={spinCleared()}
+      />
     </RewardsShell>
   );
 }

@@ -10,10 +10,13 @@ import { money } from './format';
  * orders, minutes. Text is turned into whole paisa and whole basis points with string arithmetic, never a float.
  * Only plain data crosses to the rewards server (it checks the whole object with its own schema).
  *
- * Some parts are shown but locked (launch decisions D2 and D4): Spin & Win, until a lawyer has checked it; spending
- * Cheese Cash on an order, until a till release can put it on the bill; and the welcome gift, Refer & Earn and the
- * sorry credit, whose credit is only any use once it can be spent. A locked switch that is somehow on can still be
- * turned off.
+ * Spin & Win is shown but locked (launch decision D4) until a lawyer has checked it; a locked switch that is somehow
+ * on can still be turned off. Spending Cheese Cash, the welcome gift, Refer & Earn and the sorry credit are the
+ * owner's to switch (phase 2, APP CREDIT): the rewards server still lets customers spend only while the till bills
+ * Cheese Cash on its own line, and refuses the three credit switches while Spend is off. The page says which (spendNote).
+ *
+ * The levels carry the shop's menu names, so customers learn the menu: Crispy Signature, Cheesy Star, Crown Crust
+ * (LEVEL_WORD). The keys stay cheddar, gouda and parmesan everywhere in code, the database and the API.
  */
 
 export type FieldKind = 'switch' | 'percent' | 'rupees' | 'days' | 'count' | 'minutes' | 'date' | 'dayList';
@@ -39,18 +42,21 @@ export interface SettingGroup {
 }
 
 export const SPIN_LOCKED = 'Spin & Win stays off until a lawyer has checked it.';
-export const SPEND_LOCKED = 'Needs a till update that can put Cheese Cash on the bill.';
-/** The switches whose credit is only any use on an order (D2: the rewards server refuses them too while spending is off). */
-export const CREDIT_LOCKED = 'Gives credit for orders, so it waits for the same till update as spending.';
+/** Under the Spend switch: whether the till that last beat bills Cheese Cash (APP CREDIT, phase 2). */
+export const SPEND_TILL_READY = 'The till puts Cheese Cash on the bill: customers can spend it while this is on.';
+export const SPEND_TILL_WAITING = 'Waiting for the till update: customers can spend it only once the till puts it on the bill.';
+/** Under the switches whose credit is only any use on an order (the rewards server refuses them while Spend is off). */
+export const NEEDS_SPEND = 'Gives Cheese Cash for orders: needs Spend on.';
 
 /** Switches that stay off here: the reason shown beside each. */
 export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
-  spendEnabled: SPEND_LOCKED,
   spinEnabled: SPIN_LOCKED,
-  welcomeEnabled: CREDIT_LOCKED,
-  referEnabled: CREDIT_LOCKED,
-  lateApologyEnabled: CREDIT_LOCKED,
 };
+
+/** The line under the Spend switch: what the till that last beat can bill. */
+export function spendNote(tillBillsCredit: boolean): string {
+  return tillBillsCredit ? SPEND_TILL_READY : SPEND_TILL_WAITING;
+}
 
 export const SETTING_GROUPS: readonly SettingGroup[] = [
   {
@@ -61,12 +67,12 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         path: ['rewardsEnabled'],
         label: 'Rewards',
         kind: 'switch',
-        help: 'The main switch. Off: nobody earns anything. On: customers collect Cheese Cash, and spend it after the till update.',
+        help: 'The main switch. Off: nobody earns anything. On: customers collect Cheese Cash, and spend it while Spend is on.',
       },
-      { path: ['welcomeEnabled'], label: 'Welcome gift', kind: 'switch' },
-      { path: ['referEnabled'], label: 'Refer & Earn', kind: 'switch' },
-      { path: ['levelsEnabled'], label: 'Levels (Gouda and Parmesan)', kind: 'switch' },
-      { path: ['lateApologyEnabled'], label: 'Sorry credit for a late delivery', kind: 'switch' },
+      { path: ['welcomeEnabled'], label: 'Welcome gift', kind: 'switch', help: NEEDS_SPEND },
+      { path: ['referEnabled'], label: 'Refer & Earn', kind: 'switch', help: NEEDS_SPEND },
+      { path: ['levelsEnabled'], label: 'Levels (Cheesy Star and Crown Crust)', kind: 'switch' },
+      { path: ['lateApologyEnabled'], label: 'Sorry credit for a late delivery', kind: 'switch', help: NEEDS_SPEND },
       { path: ['spendEnabled'], label: 'Spend Cheese Cash on an order', kind: 'switch' },
       { path: ['spinEnabled'], label: 'Spin & Win', kind: 'switch' },
     ],
@@ -78,9 +84,9 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
       { path: ['baseCashbackBps'], label: 'Cashback on regular food', kind: 'percent', help: 'of the food, while levels are off' },
       { path: ['valueDealCashbackBps'], label: 'Cashback on Value Deals', kind: 'percent', help: 'of the food' },
       { path: ['b1g1CashbackBps'], label: 'Cashback on Buy 1 Get 1', kind: 'percent', help: 'of the food' },
-      { path: ['levelCashbackBps', 'cheddar'], label: 'Cheddar level cashback', kind: 'percent', help: 'of regular food' },
-      { path: ['levelCashbackBps', 'gouda'], label: 'Gouda level cashback', kind: 'percent', help: 'of regular food' },
-      { path: ['levelCashbackBps', 'parmesan'], label: 'Parmesan level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['levelCashbackBps', 'cheddar'], label: 'Crispy Signature level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['levelCashbackBps', 'gouda'], label: 'Cheesy Star level cashback', kind: 'percent', help: 'of regular food' },
+      { path: ['levelCashbackBps', 'parmesan'], label: 'Crown Crust level cashback', kind: 'percent', help: 'of regular food' },
       { path: ['earnedExpiryDays'], label: 'Cheese Cash ends after no order for', kind: 'days' },
       { path: ['expiryReminderDays'], label: 'Reminders before it ends', kind: 'dayList', help: 'days before, like 14, 3' },
     ],
@@ -124,8 +130,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     id: 'levels',
     title: 'Levels',
     fields: [
-      { path: ['levelThresholds', 'gouda'], label: 'Orders for Gouda', kind: 'count' },
-      { path: ['levelThresholds', 'parmesan'], label: 'Orders for Parmesan', kind: 'count' },
+      { path: ['levelThresholds', 'gouda'], label: 'Orders for Cheesy Star', kind: 'count' },
+      { path: ['levelThresholds', 'parmesan'], label: 'Orders for Crown Crust', kind: 'count' },
       { path: ['levelWindowDays'], label: 'Orders counted over the last', kind: 'days' },
     ],
   },
@@ -181,10 +187,15 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
 export const ALL_FIELDS: readonly SettingField[] = SETTING_GROUPS.flatMap((g) => g.fields);
 
 /** Fields that can't be changed here: the Spin & Win group and the locked switches. */
-export function lockedReason(field: SettingField): string | null {
+/**
+ * Why a field can't be changed here, or null. `spinCleared` (REWARDS_SPIN_CLEARED on the Worker) lifts the Spin & Win
+ * lock: the rewards server checks the same gate again on save.
+ */
+export function lockedReason(field: SettingField, spinCleared = false): string | null {
   const group = SETTING_GROUPS.find((g) => g.fields.includes(field));
-  if (group?.locked) return group.locked;
-  return LOCKED_SWITCHES[field.path[0]] ?? null;
+  const reason = group?.locked ?? LOCKED_SWITCHES[field.path[0]] ?? null;
+  if (reason === SPIN_LOCKED && spinCleared) return null;
+  return reason;
 }
 
 export const pathKey = (path: SettingPath): string => path.join('.');
@@ -368,7 +379,7 @@ export function turnsRewardsOn(before: RewardSettings, patch: Partial<RewardSett
   return before.rewardsEnabled === false && patch.rewardsEnabled === true;
 }
 
-/** One saved change of a top-level setting as lines of words: "Gouda level cashback: 6% → 7%". */
+/** One saved change of a top-level setting as lines of words: "Cheesy Star level cashback: 6% → 7%". */
 export function describeChange(key: string, from: unknown, to: unknown): string[] {
   const fields = ALL_FIELDS.filter((f) => f.path[0] === key);
   if (fields.length === 0) return [`${key}: ${JSON.stringify(from ?? null)} → ${JSON.stringify(to ?? null)}`];
@@ -386,7 +397,24 @@ export function describeChange(key: string, from: unknown, to: unknown): string[
 // Other words
 // ---------------------------------------------------------------------------
 
-export const LEVEL_WORD: Record<string, string> = { cheddar: 'Cheddar', gouda: 'Gouda', parmesan: 'Parmesan' };
+/**
+ * The levels in words: the shop's menu names, so customers learn the menu (owner, Dec 2026). Keys stay cheddar, gouda
+ * and parmesan in code, the database and the API; only the words change. Drawn at view time, so old history lines
+ * show the new names too.
+ */
+export const LEVEL_WORD: Record<string, string> = { cheddar: 'Crispy Signature', gouda: 'Cheesy Star', parmesan: 'Crown Crust' };
+
+/** The rewards server's sentences that still name the old levels (rewards-shared settings.ts), in the menu's words. */
+const OLD_LEVEL_SENTENCES: ReadonlyArray<readonly [string, string]> = [
+  ['Parmesan needs more orders than Gouda', 'Crown Crust needs more orders than Cheesy Star'],
+];
+
+/** A rewards server message for the owner, with the levels in the menu's words (LEVEL_WORD). */
+export function levelWords(message: string): string {
+  let out = message;
+  for (const [old, now] of OLD_LEVEL_SENTENCES) out = out.split(old).join(now);
+  return out;
+}
 
 /** What the owner did in the admin (rw_admin_log actions). */
 export const ACTION_WORD: Record<string, string> = {

@@ -300,6 +300,16 @@ describe('Rider owes / Rider paid on an outside rider’s Out card (v0.7.34, ste
     expect(sendOutSplit(snap(500_000, [['Delivery Charge (Rs 200)', 20_000], ['Delivery charge (Rs 250)', 25_000]])).keepsCents).toBe(45_000);
   });
 
+  it('Cheese Cash (app) on the bill (0058): the customer pays the rest, the rider keeps no more than that and hands in the rest', () => {
+    const lines: Array<[string, number]> = [['Test Family Pizza', 390_000], ['Delivery Charge (Rs 200)', 20_000]];
+    const withCredit = (credit: number) => ({ ...snap(471_500, lines), order: { totalCents: 471_500, paidAt: null, appCreditCents: credit } });
+    expect(sendOutSplit(withCredit(100_000))).toEqual({ customerPaysCents: 371_500, keepsCents: 20_000, givesCents: 351_500 });
+    // Credit leaving less than his charge: he keeps what the customer pays, hands in nothing.
+    expect(sendOutSplit(withCredit(460_000))).toEqual({ customerPaysCents: 11_500, keepsCents: 11_500, givesCents: 0 });
+    // Out with him: he owes the rest less what he keeps.
+    expect(riderOwesCents(order({ appCreditCents: 100_000 }))).toBe(351_500);
+  });
+
   it('sendOutAsks: only a paid order whose rider keeps nothing goes out in one tap', () => {
     const lines: Array<[string, number]> = [['Test Family Pizza', 390_000], ['Delivery Charge (Rs 200)', 20_000]];
     const food: Array<[string, number]> = [['Test Family Pizza', 390_000]];

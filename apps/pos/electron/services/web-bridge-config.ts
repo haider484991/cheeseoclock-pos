@@ -199,8 +199,11 @@ export function storeHeartbeatBody(
     // pick-up only while the listening till says 'pickup', takes the owner's
     // % off a delivery's food only while it says 'delivery_discount' (v0.7.37:
     // this till bills it at import), and prices a category's own % only while
-    // it says 'category_discount' (v0.7.50: this till bills an order's parts).
-    features: ['pickup', 'delivery_discount', 'category_discount'],
+    // it says 'category_discount' (v0.7.50: this till bills an order's parts),
+    // and lets the app spend Cheese Cash only while it says 'app_credit' (0058:
+    // this till bills an app order's credit as its own "Cheese Cash (app)" line,
+    // and asks for such orders with bills=app_credit).
+    features: ['pickup', 'delivery_discount', 'category_discount', 'app_credit'],
     // The site shows this percent, so the customer sees what the till bills.
     pickupDiscountPercent: PICKUP_DISCOUNT_PERCENT,
     // Only when the pause is what closes the shop; the owner's switch-off

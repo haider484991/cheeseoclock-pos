@@ -1365,3 +1365,111 @@ describe('POST /api/orders — a WhatsApp customer’s personal order link (26 O
     }
   });
 });
+
+describe('APP CREDIT (phase 2): the heartbeat word app_credit and an app order’s Cheese Cash at the bridge', () => {
+  beforeEach(async () => {
+    // Every earlier order set aside, so each pull sees only this test's orders.
+    await db.pg.query(`UPDATE web_orders SET status = 'accepted' WHERE status = 'new'`, []);
+  });
+
+  /** An app order as the rewards server writes one with credit: the shop's bill, total_cents after the credit. */
+  async function appOrder(creditCents: number, minutesAgo = 0): Promise<string> {
+    const id = crypto.randomUUID();
+    await db.pg.query(
+      `INSERT INTO web_orders (id, status, customer_name, customer_phone, address_line, area, items_json, subtotal_cents,
+                               discount_cents, tax_cents, total_cents, fulfilment, created_at, app_credit_cents)
+       VALUES ($1, 'new', 'App Customer', '+923001234567', 'PICK-UP — customer collects from the shop', 'Pick-up',
+               '[]', 200000, 20000, 27000, $2, 'pickup', now() - make_interval(mins => $3), $4)`,
+      [id, 207_000 - creditCents, minutesAgo, creditCents],
+    );
+    return id;
+  }
+  async function pull(query: string): Promise<Array<Record<string, unknown>>> {
+    const res = await bridgeOrders.GET(bridge(`/api/bridge/orders?${query}`));
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { data: Array<Record<string, unknown>> }).data;
+  }
+  async function beat(deviceId: string, features: string[]) {
+    const res = await bridgeStatus.PUT(
+      bridge('/api/bridge/status', { method: 'PUT', body: { acceptingOrders: true, deviceId, features } }),
+    );
+    expect(res.status).toBe(200);
+  }
+  const ALL = ['pickup', 'delivery_discount', 'category_discount'];
+
+  it('the heartbeat stores the word per beat: on with app_credit, off at the next beat without it', async () => {
+    await beat('till-1', [...ALL, 'app_credit']);
+    const flag = async () => ((await db.pg.query('SELECT app_credit FROM store_status WHERE id = 1', [])).rows[0] as { app_credit: boolean }).app_credit;
+    expect(await flag()).toBe(true);
+    const diag = (await (await bridgeStatus.GET(bridge('/api/bridge/status'))).json()) as { data: Record<string, unknown> };
+    expect(diag.data['appCreditBilled']).toBe(true);
+    // The public status never says it.
+    const pub = (await (await storeStatus.GET()).json()) as { data: Record<string, unknown> };
+    expect(pub.data).not.toHaveProperty('appCreditBilled');
+    await beat('till-1', ALL);
+    expect(await flag()).toBe(false);
+    const after = (await (await bridgeStatus.GET(bridge('/api/bridge/status'))).json()) as { data: Record<string, unknown> };
+    expect(after.data).not.toHaveProperty('appCreditBilled');
+  });
+
+  it('an order with credit goes only to the till that bills it, with appCreditCents; a website order is today’s payload', async () => {
+    await beat('till-1', ALL); // an older till: no app_credit
+    const credit = await appOrder(20_000);
+    const web = await place({ fulfilment: 'pickup', addressLine: undefined });
+    expect(web.status).toBe(200);
+    const older = await pull('device=till-1');
+    expect(older.map((o) => o['id'])).toEqual([web.json.data!.orderId]);
+    expect(older[0]).not.toHaveProperty('appCreditCents');
+
+    // Its beat saying app_credit is not enough: only a pull that says it bills the credit is handed one (a till put
+    // back to an older build on the same laptop keeps its device id and its last beat).
+    await beat('till-1', [...ALL, 'app_credit']);
+    expect((await pull('device=till-1')).map((o) => o['id'])).not.toContain(credit);
+    // The same till, updated: its pull says bills=app_credit and takes the credit order.
+    const newer = await pull('device=till-1&bills=app_credit');
+    const got = newer.find((o) => o['id'] === credit)!;
+    expect(got).toMatchObject({ subtotalCents: 200_000, discountCents: 20_000, taxCents: 27_000, totalCents: 187_000, appCreditCents: 20_000 });
+    // The contract: subtotal − discount + tax − credit = what is left to pay.
+    expect(200_000 - 20_000 + 27_000 - 20_000).toBe(got['totalCents']);
+    expect(newer.find((o) => o['id'] === web.json.data!.orderId)).not.toHaveProperty('appCreditCents');
+  });
+
+  it('a till skips it unless its own pull says bills=app_credit', async () => {
+    await beat('till-1', [...ALL, 'app_credit']);
+    const a = await appOrder(10_000);
+    expect((await pull('device=till-2')).map((o) => o['id'])).not.toContain(a);
+    expect((await pull('device=till-2&bills=pickup')).map((o) => o['id'])).not.toContain(a);
+    // A till before claims (no device) never takes it either.
+    expect((await pull('')).map((o) => o['id'])).not.toContain(a);
+    const taken = await pull('device=till-2&bills=pickup,app_credit');
+    expect(taken.find((o) => o['id'] === a)).toMatchObject({ appCreditCents: 10_000 });
+    // Claimed for till-2 now: till-1 does not get it as well.
+    expect((await pull('device=till-1')).map((o) => o['id'])).not.toContain(a);
+  });
+
+  it('one no till takes expires after 45 minutes (cancelled: the rewards app gives the credit back)', async () => {
+    await beat('till-1', ALL);
+    const stale = await appOrder(20_000, 46);
+    const fresh = await appOrder(20_000, 10);
+    await pull('device=till-1');
+    const status = async (id: string) =>
+      ((await db.pg.query('SELECT status FROM web_orders WHERE id = $1', [id])).rows[0] as { status: string }).status;
+    expect(await status(stale)).toBe('cancelled');
+    expect(await status(fresh)).toBe('new');
+  });
+
+  it('one a till claimed is expired only by that till’s own poll (it asks about its imports first), and never claimed late', async () => {
+    const held = await appOrder(20_000, 10);
+    expect((await pull('device=till-2&bills=app_credit')).map((o) => o['id'])).toContain(held);
+    // Now 46 minutes old, still unconfirmed (till-2's ack never landed).
+    await db.pg.query(`UPDATE web_orders SET created_at = now() - make_interval(mins => 46), claimed_at = now() - make_interval(mins => 30) WHERE id = $1`, [held]);
+    const status = async (id: string) =>
+      ((await db.pg.query('SELECT status FROM web_orders WHERE id = $1', [id])).rows[0] as { status: string }).status;
+    // Another till neither expires it (till-2 may have billed it with the credit off) nor takes it.
+    expect((await pull('device=till-1&bills=app_credit')).map((o) => o['id'])).not.toContain(held);
+    expect(await status(held)).toBe('new');
+    // till-2's own poll does: its ack retry ran first, so it never had it.
+    await pull('device=till-2&bills=app_credit');
+    expect(await status(held)).toBe('cancelled');
+  });
+});

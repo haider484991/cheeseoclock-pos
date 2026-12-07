@@ -117,7 +117,8 @@ export function recentOrderIds(db: AppDatabase, sinceIso: string): string[] {
 const MODES = new Set<DashOrderMode>(['dine_in', 'takeaway', 'delivery', 'online', 'foodpanda']);
 const STATUSES = new Set<DashOrderStatus>(['open', 'sent_to_kitchen', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'served', 'paid', 'void', 'refunded']);
 const CAME_BY = new Set<DashCameBy>(['walk_in', 'phone', 'whatsapp', 'website', 'foodpanda']);
-const METHODS = new Set<DashPaymentMethod>(['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda']);
+// 'app_credit' (0058): an app order's Cheese Cash, sent as its own way so the dashboard never counts it as cash.
+const METHODS = new Set<DashPaymentMethod>(['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda', 'app_credit']);
 
 /** The customer's delivery address as one line (the snapshot is JSON: label, addressLine, area, city, notes). */
 function addressOf(raw: unknown): { address: string | null; area: string | null } {

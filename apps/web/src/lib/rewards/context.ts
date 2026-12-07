@@ -46,17 +46,26 @@ let refusedKey: string | null = null;
  *   the owner works in the website's dashboard).
  * - REWARDS_REVIEW_PHONES (secret, may be empty): the Play review phones (D7), comma-separated, never an owner phone.
  * - REWARDS_REFERRAL_BASE (plain var, optional): defaults to https://www.cheeseoclock.net/r/.
- * SMS sign-in and Spin & Win are off and are never switched on from here (D4, D7).
+ * - REWARDS_SPIN_CLEARED (plain var, optional): exactly "true" lets the owner switch Spin & Win on in the dashboard
+ *   (D4). Set 7 Dec 2026: the owner OK'd going live with Spin & Win and accepts the PPC 294-B risk without a lawyer.
+ *   Anything else keeps Spin locked; switching it off always works.
+ * SMS sign-in is off and is never switched on from here (D7).
  *
  * Throws HandlerError 'unavailable' (the app API's 503) while a value is missing or malformed, and logs why once,
  * never the values.
  */
+/** REWARDS_SPIN_CLEARED: Spin & Win may be switched on (D4). Only the exact word "true" counts. */
+export function spinCleared(): boolean {
+  return process.env['REWARDS_SPIN_CLEARED']?.trim() === 'true';
+}
+
 export function rewardsConfig(): ServerConfig {
   const hashSecret = process.env['REWARDS_HASH_SECRET'] ?? '';
   const owners = process.env['REWARDS_OWNER_PHONES'];
   const reviewers = process.env['REWARDS_REVIEW_PHONES'];
   const referralBase = process.env['REWARDS_REFERRAL_BASE']?.trim() || DEFAULT_REFERRAL_BASE;
-  const key = JSON.stringify([hashSecret, owners ?? '', reviewers ?? '', referralBase]);
+  const spin = spinCleared();
+  const key = JSON.stringify([hashSecret, owners ?? '', reviewers ?? '', referralBase, spin]);
   if (cached !== null && cached.key === key) return cached.config;
   try {
     const config = serverConfig({
@@ -65,7 +74,7 @@ export function rewardsConfig(): ServerConfig {
       reviewPhones: phoneList(reviewers),
       referralBase,
       smsSignIn: false,
-      spinCleared: false,
+      spinCleared: spin,
     });
     cached = { key, config };
     refusedKey = null;

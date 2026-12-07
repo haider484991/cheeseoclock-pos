@@ -151,6 +151,8 @@ const METHOD_LABEL: Record<string, string> = {
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank transfer',
   foodpanda: 'foodpanda',
+  // An app order's Cheese Cash (0058): never drawer cash.
+  app_credit: 'Cheese Cash (app)',
 };
 
 /** The same, inside a refund's row: "#0033 22:05 cash: Cold pizza". */
@@ -161,6 +163,7 @@ const METHOD_WORD: Record<string, string> = {
   jazzcash: 'JazzCash',
   bank_transfer: 'bank transfer',
   foodpanda: 'foodpanda',
+  app_credit: 'Cheese Cash',
 };
 
 /** The channels in Reports' words (shortened for paper). */

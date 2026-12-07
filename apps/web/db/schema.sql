@@ -31,6 +31,8 @@ ALTER TABLE store_status ADD COLUMN IF NOT EXISTS pickup_discount_pct INT;
 ALTER TABLE store_status ADD COLUMN IF NOT EXISTS delivery_discount BOOLEAN NOT NULL DEFAULT false;
 -- …and that it bills an order's discount parts (heartbeat 'category_discount', v0.7.50).
 ALTER TABLE store_status ADD COLUMN IF NOT EXISTS category_discount BOOLEAN NOT NULL DEFAULT false;
+-- …and that it bills an app order's Cheese Cash on its own line (heartbeat 'app_credit', APP CREDIT phase 2).
+ALTER TABLE store_status ADD COLUMN IF NOT EXISTS app_credit BOOLEAN NOT NULL DEFAULT false;
 
 -- One row per deployment whose kept pages were refreshed after the deploy
 -- (src/lib/deploy-refresh.ts): the first server instance claims it, so the
@@ -82,6 +84,10 @@ ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
 -- The parts of an order's discount when a category's own % took something off (v0.7.50,
 -- WEBSITE DISCOUNT BY CATEGORY): JSON, NULL on every other order. Also added on demand.
 ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS discount_parts_json TEXT;
+-- The Cheese Cash an app order spent (APP CREDIT, phase 2), taken off after tax: total_cents is what is left to pay.
+-- 0 on every other order. Also added on demand, and by the rewards migration 0002_app_credit.sql.
+ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS app_credit_cents INT NOT NULL DEFAULT 0
+  CHECK (app_credit_cents >= 0);
 
 -- Append-only counter behind the order endpoint's per-IP flood limit. Only a
 -- salted hash is stored, never a raw IP. src/lib/rate-limit.ts also creates

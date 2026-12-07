@@ -114,10 +114,37 @@ describe('the bridge status route with the rewards hook', () => {
     };
     expect(await push('preparing')).toEqual({ status: 200, body: { ok: true, data: { updated: true } } });
     expect(await push('cancelled')).toEqual({ status: 200, body: { ok: true, data: { updated: true } } });
-    // Already final: no change, no hook.
+    // Already final: no change, no hook — a replayed status, or a delivered push after a cancel.
+    state.updated = [];
+    state.found = [{ status: 'cancelled' }];
+    expect(await push('delivered')).toEqual({ status: 200, body: { ok: true, data: { updated: false, finalStatus: 'cancelled' } } });
+    expect(await push('cancelled')).toEqual({ status: 200, body: { ok: true, data: { updated: false, finalStatus: 'cancelled' } } });
+    state.found = [{ status: 'delivered' }];
+    expect(await push('out_for_delivery')).toEqual({ status: 200, body: { ok: true, data: { updated: false, finalStatus: 'delivered' } } });
+    expect(seen).toEqual(['cancelled']);
+  });
+
+  it('APP CREDIT: a full refund after delivery settles the app order as cancelled; the tracker stays delivered', async () => {
+    const seen: Array<[string, string]> = [];
+    state.hook = async (_db, orderId, status) => {
+      seen.push([orderId, status]);
+      return { appOrder: true, changed: true };
+    };
+    state.updated = [];
+    state.found = [{ status: 'delivered' }];
+    // The till's answer is exactly as before (no update: the customer's order stays delivered) ...
+    expect(await push('cancelled')).toEqual({ status: 200, body: { ok: true, data: { updated: false, finalStatus: 'delivered' } } });
+    // ... and the rewards server gives the Cheese Cash back (it settles each order once itself).
+    expect(seen).toEqual([[ORDER, 'cancelled']]);
+  });
+
+  it('APP CREDIT: the refund hook failing never changes the till’s answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.hook = async () => {
+      throw new Error('connection reset');
+    };
     state.updated = [];
     state.found = [{ status: 'delivered' }];
     expect(await push('cancelled')).toEqual({ status: 200, body: { ok: true, data: { updated: false, finalStatus: 'delivered' } } });
-    expect(seen).toEqual(['cancelled']);
   });
 });

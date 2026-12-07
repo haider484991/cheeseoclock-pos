@@ -604,8 +604,14 @@ function nameLookups(db: AppDatabase): { user: (id: string) => string | null; ri
   return { user: (id) => users.get(id) ?? null, rider: (id) => riders.get(id) ?? null };
 }
 
-/** Money-by-method on the counted orders: sales and refunds, so it adds up to net sales. */
-function getPaymentSplit(db: AppDatabase, range: ReportRange): Record<ReportPaymentGroup, number> {
+/**
+ * Money-by-method on the counted orders: sales and refunds. With the app's
+ * Cheese Cash (0058; no money taken, in no group) it adds up to net sales.
+ */
+function getPaymentSplit(
+  db: AppDatabase,
+  range: ReportRange,
+): { payments: Record<ReportPaymentGroup, number>; appCreditCents: number } {
   const methods = db
     .prepare(
       `SELECT p.method AS method, COALESCE(SUM(p.amount_cents), 0) AS cents
@@ -616,8 +622,13 @@ function getPaymentSplit(db: AppDatabase, range: ReportRange): Record<ReportPaym
     )
     .all(...args(range)) as Array<{ method: string; cents: number }>;
   const payments: Record<ReportPaymentGroup, number> = { cash: 0, card: 0, foodpanda: 0, transfer: 0 };
-  for (const m of methods) payments[paymentGroup(m.method)] += m.cents;
-  return payments;
+  let appCreditCents = 0;
+  for (const m of methods) {
+    const g = paymentGroup(m.method);
+    if (g) payments[g] += m.cents;
+    else appCreditCents += m.cents;
+  }
+  return { payments, appCreditCents };
 }
 
 /** Full refunds, cancellations and still-unpaid orders of the period. */
@@ -647,11 +658,13 @@ function getNonSales(
 function buildKpis(
   totals: ReturnType<typeof aggregateSales>['totals'],
   itemCount: number,
-  payments: Record<ReportPaymentGroup, number>,
+  split: ReturnType<typeof getPaymentSplit>,
   nonSales: ReturnType<typeof getNonSales>,
 ): ReportKpis {
+  const { payments, appCreditCents } = split;
   const netSalesCents = totals.billedCents - totals.partialRefundCents;
-  const paid = payments.cash + payments.card + payments.foodpanda + payments.transfer;
+  // The app's Cheese Cash settled its share of the bill: recorded, though no money.
+  const paid = payments.cash + payments.card + payments.foodpanda + payments.transfer + appCreditCents;
   return {
     ...totals,
     itemCount,
@@ -659,6 +672,7 @@ function buildKpis(
     avgOrderCents: totals.orderCount > 0 ? Math.round(netSalesCents / totals.orderCount) : 0,
     ...nonSales,
     payments,
+    ...(appCreditCents !== 0 ? { appCreditCents } : {}),
     unrecordedPaymentCents: netSalesCents - paid,
   };
 }

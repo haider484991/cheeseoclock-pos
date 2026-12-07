@@ -108,3 +108,43 @@ the private bucket under `rewards-export/<UTC date>/`, keeping 30 days. Expiry r
   data first: it drops every `rw_` table).
 - After launch: never the down file. Switch rewards off in the dashboard's settings (`rewardsEnabled` false); customers'
   Cheese Cash stays in the ledger.
+
+### App credit (phase 2: Cheese Cash on the till's bill)
+
+The rewards server takes an order's Cheese Cash off **after tax** (`web_orders.total_cents` is what is left to pay,
+`web_orders.app_credit_cents` the credit). A till that bills it announces `app_credit` in its heartbeat
+(`store_status.app_credit`); only then may customers spend (`appCreditBilled`), and the bridge hands an order with
+credit only to a till whose own pull says `bills=app_credit`. An older till keeps spending off and never imports a
+credit order; one nobody takes expires after 45 minutes and the credit goes back (the nightly job expires any left
+overnight that no till claimed). One a till claimed is expired only by that till's own poll, which first re-acks what it
+imported (3 days for a credit order), so an order already billed with the credit off is never cancelled under it. A
+full refund after delivery (the till pushes `cancelled` once more and records `refund_told`) gives an app order's
+Cheese Cash back and takes its cashback back, while the customer's tracker stays delivered; a part refund gives money
+only. Contract:
+`packages/shared-types/src/web-bridge.ts` APP CREDIT.
+
+**Migration** `packages/rewards-server/migrations/0002_app_credit.sql` (two columns, schema version 2), exactly like
+0001: only with the user's OK, outside shop hours, as cheeseoclock_web, test copy first (`for-schema.mjs
+0002_app_credit.sql --role cheeseoclock_cftest --schema cftest`). **Run it before the Worker deploy**: the website adds
+both columns on demand too, but that path has no lock timeout.
+
+**Order**: migration → Worker deploy (nothing changes while the till is older; the level names Crispy Signature, Cheesy
+Star and Crown Crust go live) → the till release that announces `app_credit` (every polling till) → the Spend switch
+says "The till puts Cheese Cash on the bill" → the owner switches on Spend, then Welcome gift, Refer & Earn and Sorry
+credit. Spin & Win stays locked (lawyer first).
+
+**Rollback**: the owner's Spend switch is the kill switch (instant). Before rolling the Worker back once spending has
+been on: Spend off, then wait until no `web_orders` row is `new` with `app_credit_cents > 0` (45 minutes at most),
+because the older build sends no `appCreditCents` and the till would bill those orders in full. Never drop
+`app_credit_cents` while a build that reads it is live (`0002_app_credit.down.sql` refuses while any order has credit).
+
+Two more things a rollback does:
+
+- **Worker rolled back after any Cheese Cash was spent**: the older dashboard schema refuses the payment method
+  `app_credit`, and the till's dashboard push does not move its cursor past a refused batch, so the owner's phone
+  dashboard stops updating until the newer Worker is back. Prefer rolling forward; if you must roll back, expect the
+  dashboard to pause (sales on the till are unaffected).
+- **Till put back to v0.7.58**: its database keeps 0058, but the older code ignores `orders.app_credit_cents` (credit
+  orders already on the board would be billed in full) and pushes `app_credit` payments to the dashboard as cash.
+  Before a downgrade: Spend off, then settle or void every open order with Cheese Cash on it. Better: fix forward with
+  the next release.

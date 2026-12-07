@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { sql } from '@/lib/db';
 import { dashboardOwnerContext } from '@/lib/rewards/context';
 import { seesRewards } from './perms';
+import { levelWords } from './rewards-form';
 import { answer, refuse, sameSiteOnly, userFromRequest, type DashUser } from './session';
 
 /**
@@ -96,7 +97,8 @@ export async function ownerPost<T>(
     if (e instanceof HandlerError) {
       if (e.code === 'unavailable') return refuse(503, 'unavailable', REWARDS_NOT_READY);
       if (e.code === 'forbidden' && e.message === 'Owner only') return refuse(403, 'owner_only', OWNER_ONLY);
-      return refuse(e.status, e.code, e.message);
+      // The server's own words, with the levels in the menu's names (Crown Crust, Cheesy Star).
+      return refuse(e.status, e.code, levelWords(e.message));
     }
     logRewardsFailure(`${label} failed`, e);
     return refuse(503, 'internal', 'That could not be saved just now. Try again in a minute.');

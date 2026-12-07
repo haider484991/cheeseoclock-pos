@@ -694,9 +694,10 @@ export function readOrderCosts(db: AppDatabase, range: ReportRange, menu: MenuLo
       method: string;
       cents: number;
     }>) {
+      const g = paymentGroup(p.method);
+      if (!g) continue; // the app's Cheese Cash (0058): no money taken, no fee
       const oid = Number(p.oid);
       const o = paid.get(oid) ?? { channel: channelOf(p.mode, p.source), byGroup: {} };
-      const g = paymentGroup(p.method);
       o.byGroup[g] = (o.byGroup[g] ?? 0) + Number(p.cents);
       paid.set(oid, o);
     }

@@ -35,6 +35,8 @@ const PAYMENT_METHODS: readonly PaymentMethod[] = [
   'jazzcash',
   'bank_transfer',
   'foodpanda',
+  // Cheese Cash (app) spent on an app order (0058): its own row, so History can show and find it.
+  'app_credit',
 ];
 
 /**

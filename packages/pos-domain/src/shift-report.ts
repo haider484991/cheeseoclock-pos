@@ -173,7 +173,8 @@ export interface ShiftReportFacts {
 const DISCOUNT_ORDER: readonly ShiftReportDiscountKind[] = ['foodpanda', 'staff', 'website', 'offer', 'voucher'];
 
 /** The payment methods in the paper's order; any other comes after them, by name. */
-const METHOD_ORDER: readonly string[] = ['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda'];
+// Cheese Cash (app) (0058) last: after the money ways, never drawer cash.
+const METHOD_ORDER: readonly string[] = ['cash', 'card', 'easypaisa', 'jazzcash', 'bank_transfer', 'foodpanda', 'app_credit'];
 
 /** The channels in the paper's order. */
 const CHANNEL_ORDER: readonly ReportChannel[] = ['takeaway', 'delivery', 'web_pickup', 'web_delivery', 'foodpanda', 'dine_in', 'online'];

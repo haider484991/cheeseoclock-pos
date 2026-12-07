@@ -87,6 +87,14 @@ import {
   voucherNumberText,
   voucherRule,
   type VoucherLine,
+  APP_CREDIT_LABEL,
+  APP_CREDIT_METHOD,
+  amountDueOf,
+  appCreditOf,
+  creditPaidOneWay,
+  creditReducedQuote,
+  isAppCreditMethod,
+  legsWithCredit,
 } from '@cheeseoclock/pos-domain';
 import { checkVoucher, findVoucherBatch } from '../vouchers-read.js';
 import {
@@ -206,6 +214,8 @@ interface OrderRow {
   /** The tax inside the tax-included lines, and its part paid at a rate of its own (0057); 0 = none. */
   included_tax_cents?: number | null;
   digital_included_tax_cents?: number | null;
+  /** The Cheese Cash (app) the customer spent on it (0058); 0 = none. */
+  app_credit_cents?: number | null;
 }
 
 const ORDER_CAME_BY: readonly string[] = ['walk_in', 'phone', 'whatsapp', 'website', 'foodpanda'];
@@ -260,6 +270,9 @@ function rowToOrder(row: OrderRow): Order {
     // other order reads exactly as before.
     ...(row.included_tax_cents ? { includedTaxCents: row.included_tax_cents as Order['taxCents'] } : {}),
     ...(row.digital_included_tax_cents ? { digitalIncludedTaxCents: row.digital_included_tax_cents as Order['taxCents'] } : {}),
+    // The Cheese Cash (app) spent on it (0058), only on an app order that spent some: every
+    // other order reads exactly as before (pos-domain appCreditOf reads it as 0).
+    ...(row.app_credit_cents ? { appCreditCents: row.app_credit_cents as Order['totalCents'] } : {}),
     createdAt: row.created_at,
     // When it was sent (0048), only once it was: an order never sent, or one
     // from before 0.7.34, reads exactly as before (every reader falls back to
@@ -317,7 +330,7 @@ const ORDER_SELECT = `
   created_at, updated_at, device_id, version,
   deleted_at, deleted_by, delete_reason, delete_kind, delete_stock, came_by, sent_at, rider_keeps_cents,
   digital_total_cents, digital_net_cents, digital_tax_cents, method_totals_json,
-  included_tax_cents, digital_included_tax_cents
+  included_tax_cents, digital_included_tax_cents, app_credit_cents
 `;
 
 /**
@@ -555,6 +568,9 @@ function enqueuePaymentSyncAndAudit(
  * cash every night (audit 2026-09-25).
  */
 function assertMethodFitsOrder(mode: OrderMode, method: PaymentMethod, what: 'pay' | 'refund' = 'pay'): void {
+  // The Cheese Cash (app) is settled by the till itself from the order (payAppCredit), and goes
+  // back with a full refund: never a way a screen takes or hands back money.
+  if (isAppCreditMethod(method)) throw new Error(APP_CREDIT_NOT_A_WAY);
   if ((mode === 'foodpanda') === (method === 'foodpanda')) return;
   if (what === 'refund') {
     throw new Error(
@@ -568,6 +584,131 @@ function assertMethodFitsOrder(mode: OrderMode, method: PaymentMethod, what: 'pa
       ? 'Foodpanda orders are paid through Foodpanda — choose Foodpanda as the method'
       : 'Foodpanda is only for foodpanda orders',
   );
+}
+
+// -----------------------------------------------------------------------------
+// Cheese Cash (app) on the bill (migration 0058; the rewards app's phase 2).
+// An app order can carry Cheese Cash the customer spent in the app: the
+// website took it off AFTER tax, and the order keeps its whole bill. The till
+// stores it once on the order at import (setOrderAppCredit), the customer pays
+// the bill less it (pos-domain amountDueOf; with a card rate, the reduced
+// quote, creditReducedQuote), and when the order is paid the till writes the
+// credit's own payment row (payAppCredit, method 'app_credit') beside the
+// customer's, so the payments add up to the bill. Never cash in the drawer.
+// -----------------------------------------------------------------------------
+
+/** A screen offered 'app_credit' as a way of paying or refunding (the words the screens show). */
+export const APP_CREDIT_NOT_A_WAY = `${APP_CREDIT_LABEL} is taken off by the till itself: choose how the customer pays the rest`;
+
+/** A change that would take the bill below the Cheese Cash already spent on it. */
+export function appCreditAboveBill(creditCents: number, totalCents: number): string {
+  return (
+    `This order has ${formatCents(creditCents)} of ${APP_CREDIT_LABEL} on it: the bill can't go below that ` +
+    `(it would be ${formatCents(totalCents)}). Keep the items, or cancel the order: the app then gives the Cheese Cash back.`
+  );
+}
+
+/** Refused unless the order's bill still covers its Cheese Cash (inside the caller's transaction). */
+function assertCoversAppCredit(db: AppDatabase, orderId: string): void {
+  const row = db.prepare(`SELECT total_cents, app_credit_cents FROM orders WHERE id = ?`).get(orderId) as
+    | { total_cents: number; app_credit_cents: number | null }
+    | undefined;
+  const credit = row?.app_credit_cents ?? 0;
+  if (row && credit > 0 && row.total_cents < credit) throw new Error(appCreditAboveBill(credit, row.total_cents));
+}
+
+/** The order's live Cheese Cash rows, net (what the credit has settled, less any reversed). */
+function appCreditPaidCents(db: AppDatabase, orderId: string): number {
+  const row = db
+    .prepare(`SELECT COALESCE(SUM(amount_cents), 0) AS n FROM payments WHERE order_id = ? AND method = ? AND deleted_at IS NULL`)
+    .get(orderId, APP_CREDIT_METHOD) as { n: number };
+  return Number(row.n);
+}
+
+/**
+ * The credit's settlement, written when the order is paid (Pay, Picked up,
+ * Take payment, Delivered + Pay, an outside rider's money): one payment row,
+ * method 'app_credit', for exactly the order's Cheese Cash, in the shift
+ * taking the customer's money (the open shift on this till), with its sync
+ * row and audit row like every payment. Nothing on an order with none, and
+ * nothing twice (a row already there). Inside the caller's transaction.
+ */
+function payAppCredit(db: AppDatabase, order: Order, now: string, actor: Actor & { userId: string }, shiftId?: string | null): void {
+  const credit = appCreditOf(order);
+  if (credit <= 0 || appCreditPaidCents(db, order.id) > 0) return;
+  const shift = shiftId ?? shiftForPayment(db, actor.deviceId);
+  const pid = uuidv7();
+  db.prepare(
+    `INSERT INTO payments
+       (id, order_id, method, amount_cents, tendered_cents, reference_no,
+        received_by_user_id, paid_at, created_at, updated_at, device_id, version, shift_id)
+     VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, 1, ?)`,
+  ).run(pid, order.id, APP_CREDIT_METHOD, credit, actor.userId, now, now, now, actor.deviceId, shift);
+  enqueuePaymentSyncAndAudit(
+    db,
+    {
+      entityType: 'payments',
+      entityId: pid,
+      op: 'upsert',
+      payload: {
+        id: pid,
+        orderId: order.id,
+        method: APP_CREDIT_METHOD,
+        amountCents: credit,
+        tenderedCents: null,
+        referenceNo: null,
+        paidAt: now,
+        receivedByUserId: actor.userId,
+      },
+    },
+    actor.userId,
+  );
+}
+
+/**
+ * Put the Cheese Cash an app order spent on the order (the bridge's import,
+ * inside its transaction): orders.app_credit_cents, never more than the
+ * order's total (a till that prices the order below the credit takes off the
+ * whole bill and says so: `clamped`), with the order's sync row and an audit
+ * row 'app_credit'. Only on an open website order with no payment yet: once
+ * set it is never changed by a screen. 0 on an order with none writes
+ * nothing.
+ */
+export function setOrderAppCredit(
+  db: AppDatabase,
+  orderId: string,
+  creditCents: number,
+  actor: Actor & { userId: string },
+): { appCreditCents: number; clamped: boolean } {
+  if (!Number.isInteger(creditCents) || creditCents < 0) throw new Error('Cheese Cash must be whole paisa, not below zero');
+  let result = { appCreditCents: 0, clamped: false };
+  db.transaction(() => {
+    const order = findOrder(db, orderId);
+    if (!order) throw new Error('Order not found');
+    const before = appCreditOf(order);
+    if (creditCents === 0 && before === 0) return;
+    if (order.status !== 'open' || order.source !== 'web') throw new Error(`${APP_CREDIT_LABEL} goes only on a website order as it comes in`);
+    const paid = db.prepare(`SELECT 1 AS x FROM payments WHERE order_id = ? AND deleted_at IS NULL LIMIT 1`).get(orderId);
+    if (paid) throw new Error(`This order already has a payment: its ${APP_CREDIT_LABEL} can't change now`);
+    const applied = Math.min(creditCents, Math.max(0, order.totalCents));
+    const now = nowIso();
+    db.prepare(`UPDATE orders SET app_credit_cents = ?, updated_at = ?, version = version + 1 WHERE id = ?`).run(applied, now, orderId);
+    const after = findOrder(db, orderId)!;
+    enqueueSync(db, { entityType: 'orders', entityId: orderId, op: 'upsert', payload: after });
+    writeAudit(db, {
+      entityType: 'orders',
+      entityId: orderId,
+      action: 'app_credit',
+      actorUserId: actor.userId,
+      before: order,
+      after: applied < creditCents ? { ...after, appCreditAskedCents: creditCents } : after,
+    });
+    result = { appCreditCents: applied, clamped: applied < creditCents };
+  })();
+  if (result.clamped) {
+    log.warn('Cheese Cash above the till’s bill: the whole bill taken off', { orderId, askedCents: creditCents, appliedCents: result.appCreditCents });
+  }
+  return result;
 }
 
 function nextOrderNumber(db: AppDatabase): string {
@@ -3336,6 +3477,17 @@ function recomputeOrderTotals(
   orderId: string,
   actor: Actor,
 ): void {
+  recomputeTotalsOf(db, orderId, actor);
+  // Cheese Cash (app) already spent on the order (0058): no item taken off, discount or voucher
+  // may take the bill below it (the payments could never add up). Every other order: no change.
+  assertCoversAppCredit(db, orderId);
+}
+
+function recomputeTotalsOf(
+  db: AppDatabase,
+  orderId: string,
+  actor: Actor,
+): void {
   // The owner's automatic offers first: put on, kept, swapped or taken off
   // for the cart as it is now (a counter order being rung up only).
   applyOfferStep(db, orderId, actor);
@@ -3728,18 +3880,29 @@ function cardRateSettlement(
   const sum = payments.reduce((s, p) => s + p.amountCents, 0);
   const rated = payments.filter((p) => isRatedPaymentMethod(p.method));
   const digital = rated.reduce((s, p) => s + p.amountCents, 0);
-  const quote = {
+  const fullQuote = {
     totalCents: order.totalCents,
     digitalTotalCents: order.digitalTotalCents ?? null,
     methodTotalsCents: order.methodTotalsCents ?? null,
     netCents: order.subtotalCents - order.discountCents,
   };
+  // Cheese Cash (app) on the order (0058): that many rupees off whichever way the rest is paid
+  // (pos-domain creditReducedQuote); the customer's legs settle the rest. No credit: the quote
+  // itself, exactly as before.
+  const credit = Math.min(appCreditOf(order), order.totalCents);
+  const quote = creditReducedQuote(fullQuote, credit);
   const split = settleLegs(quote, payments);
   if (!split.ok) throw new Error(split.reason);
   const cash = sum - digital;
   if (cash !== split.cashDueCents) {
     const rs = (cents: number) => (cents / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 });
-    if (digital === 0) throw new Error(`Payments (Rs ${sum / 100}) must equal the order total (Rs ${order.totalCents / 100})`);
+    if (digital === 0) {
+      throw new Error(
+        credit > 0
+          ? `Payments (Rs ${sum / 100}) must equal what is left to pay (Rs ${quote.totalCents / 100}: the total less ${APP_CREDIT_LABEL})`
+          : `Payments (Rs ${sum / 100}) must equal the order total (Rs ${order.totalCents / 100})`,
+      );
+    }
     // The way paid other than cash, as the cashier reads it: "on the card", "by JazzCash".
     const ways = [...new Set(rated.map((p) => p.method))].filter(isRatedPaymentMethod);
     const one = ways.length === 1 ? ways[0]! : null;
@@ -3752,18 +3915,27 @@ function cardRateSettlement(
     }
     throw new Error(`With Rs ${rs(digital)} ${on} the cash part is Rs ${rs(split.cashDueCents)}, not Rs ${rs(cash)}`);
   }
+  // The rest paid all one way at a rate of its own (all by card, say): the whole bill is that way's,
+  // the credit taken off its price — so the stored bill, the receipt and the FBR invoice (every line
+  // at that way's rate: digitalNetCents covers the whole net) agree. Any other mix: the credit counts
+  // with the cash part, at the cash rates.
+  const allOneWay = creditPaidOneWay(credit, payments, split);
+  const creditLegs = allOneWay ? legsWithCredit(payments, credit) : payments;
   // The tax inside the tax-included lines (0057): each part's share of it at its way's rates. An order
   // with none (every order before 0057) works nothing out: 0, as stored.
   let included = { includedTaxCents: order.includedTaxCents ?? 0, digitalIncludedTaxCents: 0 };
   if ((order.includedTaxCents ?? 0) > 0) {
     const worker = orderTaxWorker(db, order);
-    included = settledIncludedTax(quote, payments, split.cashDueCents, (way) => includedTaxAt(worker, way));
+    included = settledIncludedTax(fullQuote, creditLegs, allOneWay ? 0 : split.cashDueCents + credit, (way) => includedTaxAt(worker, way));
   }
+  // The bill as settled: the customer's part plus the credit; its tax, over the whole net.
+  const totalCents = split.totalCents + credit;
+  const netCents = fullQuote.netCents;
   return {
-    totalCents: split.totalCents,
-    taxCents: split.taxCents,
-    digitalNetCents: split.digitalNetCents,
-    digitalTaxCents: split.digitalTaxCents,
+    totalCents,
+    taxCents: credit > 0 ? totalCents - netCents : split.taxCents,
+    digitalNetCents: allOneWay ? netCents : split.digitalNetCents,
+    digitalTaxCents: allOneWay ? totalCents - netCents : split.digitalTaxCents,
     ...included,
   };
 }
@@ -3855,7 +4027,9 @@ export function tenderOrder(
     // A fully discounted order (total 0) has nothing to collect: an empty
     // payments array is valid and inserts no payment rows (payments has a
     // CHECK (amount_cents != 0)). The order is still stamped paid below.
-    const nothingToPay = order.totalCents === 0 && input.payments.length === 0;
+    // Cheese Cash (app) covering the whole bill (0058) leaves nothing to pay too: its own row settles it.
+    const due = amountDueOf(order);
+    const nothingToPay = due === 0 && input.payments.length === 0;
     // The bill as these legs settle it (0052): with a card rate on the order
     // the card part is taxed at it (pos-domain splitTender) and the legs must
     // fit that; without one the stored total stands, checked below as before.
@@ -3864,11 +4038,14 @@ export function tenderOrder(
       // The payments ARE the sale: they must add up to the bill exactly. More
       // than the bill was accepted (a Rs 5,000 card charge on a Rs 2,000 order
       // went into the books as Rs 5,000 of sales). Cash change lives in
-      // tendered_cents, never in the amount.
+      // tendered_cents, never in the amount. With Cheese Cash on the order:
+      // the bill less it (the till writes the credit's own row below).
       const sum = input.payments.reduce((s, p) => s + p.amountCents, 0);
-      if (sum !== order.totalCents) {
+      if (sum !== due) {
         throw new Error(
-          `Payments (Rs ${sum / 100}) must equal the order total (Rs ${order.totalCents / 100})`,
+          due !== order.totalCents
+            ? `Payments (Rs ${sum / 100}) must equal what is left to pay (Rs ${due / 100}: the total less ${APP_CREDIT_LABEL})`
+            : `Payments (Rs ${sum / 100}) must equal the order total (Rs ${order.totalCents / 100})`,
         );
       }
     }
@@ -3907,7 +4084,9 @@ export function tenderOrder(
     }
 
     const now = nowIso();
-    const shiftId = payments.length > 0 ? shiftForPayment(db, actor.deviceId) : null;
+    const shiftId = payments.length > 0 || appCreditOf(order) > 0 ? shiftForPayment(db, actor.deviceId) : null;
+    // The Cheese Cash's own row first (0058): with the customer's, the payments add up to the bill.
+    payAppCredit(db, order, now, actor, shiftId);
     for (const p of payments) {
       const pid = uuidv7();
       db.prepare(
@@ -4013,6 +4192,8 @@ export function completeFreeOrder(db: AppDatabase, orderId: string, actor: Actor
       throw new Error(`This order is ${said(order.status)} — it can't be completed here`);
     }
     if (order.totalCents !== 0 || !hasFreeOrder(db, orderId)) throw new Error('Only a Free order with nothing to pay is completed this way');
+    // Cheese Cash (app) is never on a Rs 0 bill (assertCoversAppCredit); held to here too.
+    if (appCreditOf(order) > 0) throw new Error(appCreditAboveBill(appCreditOf(order), order.totalCents));
     const now = nowIso();
     const upd = db
       .prepare(`UPDATE orders SET paid_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND paid_at IS NULL AND deleted_at IS NULL`)
@@ -4422,25 +4603,63 @@ export function refundOrder(
       method: PaymentMethod;
       amount_cents: number;
     }>;
-    const positivePayments = payments.filter((p) => p.amount_cents > 0);
-    if (positivePayments.length === 0) {
+    // Cheese Cash (app) (0058) is not money the customer handed over: a refund hands back
+    // the money only, and the credit is reversed (its own negative row, no drawer) once the
+    // order is refunded in full — the website then gives the Cheese Cash back to the app.
+    const creditRows = payments.filter((p) => isAppCreditMethod(p.method));
+    const creditLeftCents = creditRows.reduce((s, p) => s + p.amount_cents, 0);
+    const creditRow = creditRows.find((p) => p.amount_cents > 0) ?? null;
+    const moneyRows = payments.filter((p) => !isAppCreditMethod(p.method));
+    const positivePayments = moneyRows.filter((p) => p.amount_cents > 0);
+    if (positivePayments.length === 0 && creditLeftCents <= 0) {
       throw new Error('No positive payments to refund against');
     }
-    // Net amount paid so far (positive - already-refunded).
-    const netPaidCents = payments.reduce((s, p) => s + p.amount_cents, 0);
-    if (netPaidCents <= 0) {
+    // Net amount paid so far (positive - already-refunded): the money, without the credit.
+    const netPaidCents = moneyRows.reduce((s, p) => s + p.amount_cents, 0);
+    if (netPaidCents <= 0 && creditLeftCents <= 0) {
       throw new Error('Order has no refundable balance left');
     }
+    // The credit's reversal, when the order ends refunded: one negative 'app_credit' row.
+    const creditBack = (): Array<{ method: PaymentMethod; amountCents: number; ref: string }> =>
+      creditLeftCents > 0
+        ? [{ method: APP_CREDIT_METHOD as PaymentMethod, amountCents: creditLeftCents, ref: creditRow ? `refund-of:${creditRow.id}` : 'refund-of:app-credit' }]
+        : [];
+    const insertRefundRow = (p: { method: PaymentMethod; amountCents: number; ref: string }) => {
+      const refundId = uuidv7();
+      db.prepare(
+        `INSERT INTO payments
+           (id, order_id, method, amount_cents, tendered_cents, reference_no,
+            received_by_user_id, paid_at, created_at, updated_at, device_id, version, shift_id)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      ).run(refundId, input.orderId, p.method, -p.amountCents, p.ref, input.approverUserId, now, now, now, actor.deviceId, shiftId);
+      enqueuePaymentSyncAndAudit(db, {
+        entityType: 'payments',
+        entityId: refundId,
+        op: 'upsert',
+        payload: {
+          id: refundId,
+          orderId: input.orderId,
+          method: p.method,
+          amountCents: -p.amountCents,
+          referenceNo: p.ref,
+          receivedByUserId: input.approverUserId,
+          paidAt: now,
+        },
+      }, actor.userId);
+    };
 
     // ---- PARTIAL REFUND PATH ----------------------------------------
     if (input.amountCents !== undefined) {
       const requested = Math.round(input.amountCents);
       if (requested <= 0) throw new Error('Refund amount must be positive');
+      if (netPaidCents <= 0) {
+        throw new Error(`The customer paid nothing but ${APP_CREDIT_LABEL} on this order — refund it in full to give the Cheese Cash back`);
+      }
       if (requested > netPaidCents) {
         throw new Error(
           `Refund (Rs ${requested / 100}) exceeds remaining balance (Rs ${
             netPaidCents / 100
-          })`,
+          })` + (creditLeftCents > 0 ? ` — the ${APP_CREDIT_LABEL} goes back to the app, not in cash` : ''),
         );
       }
       // Pick the method: caller's, else the largest positive payment's.
@@ -4482,9 +4701,11 @@ export function refundOrder(
         },
       }, actor.userId);
 
-      // Status flips to 'refunded' only when cumulative refunds hit total.
+      // Status flips to 'refunded' only when cumulative refunds hit total
+      // (the money: the Cheese Cash on it is then reversed too, 0058).
       const remaining = netPaidCents - requested;
       const fullyRefunded = remaining === 0;
+      if (fullyRefunded) for (const c of creditBack()) insertRefundRow(c);
       const statusUpdate = fullyRefunded
         ? `, status = 'refunded', voided_at = ?, voided_by = ?, void_reason = ?`
         : '';
@@ -4527,45 +4748,15 @@ export function refundOrder(
     const alreadyRefunded = positiveTotal !== netPaidCents;
     const dominantMethod = positivePayments
       .slice()
-      .sort((a, b) => b.amount_cents - a.amount_cents)[0]!.method;
-    const reversals: Array<{ method: PaymentMethod; amountCents: number; ref: string }> = alreadyRefunded
-      ? [{ method: input.method ?? dominantMethod, amountCents: netPaidCents, ref: `refund-rest: ${input.reason.trim()}` }]
+      .sort((a, b) => b.amount_cents - a.amount_cents)[0]?.method;
+    const moneyBack: Array<{ method: PaymentMethod; amountCents: number; ref: string }> = alreadyRefunded
+      ? netPaidCents > 0 && (input.method ?? dominantMethod)
+        ? [{ method: (input.method ?? dominantMethod)!, amountCents: netPaidCents, ref: `refund-rest: ${input.reason.trim()}` }]
+        : []
       : positivePayments.map((p) => ({ method: p.method, amountCents: p.amount_cents, ref: `refund-of:${p.id}` }));
-    for (const p of reversals) {
-      const refundId = uuidv7();
-      db.prepare(
-        `INSERT INTO payments
-           (id, order_id, method, amount_cents, tendered_cents, reference_no,
-            received_by_user_id, paid_at, created_at, updated_at, device_id, version, shift_id)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 1, ?)`,
-      ).run(
-        refundId,
-        input.orderId,
-        p.method,
-        -p.amountCents,
-        p.ref,
-        input.approverUserId,
-        now,
-        now,
-        now,
-        actor.deviceId,
-        shiftId,
-      );
-      enqueuePaymentSyncAndAudit(db, {
-        entityType: 'payments',
-        entityId: refundId,
-        op: 'upsert',
-        payload: {
-          id: refundId,
-          orderId: input.orderId,
-          method: p.method,
-          amountCents: -p.amountCents,
-          referenceNo: p.ref,
-          receivedByUserId: input.approverUserId,
-          paidAt: now,
-        },
-      }, actor.userId);
-    }
+    // The money back in its own ways, then the Cheese Cash (app) reversed (0058; no drawer).
+    const reversals = [...moneyBack, ...creditBack()];
+    for (const p of reversals) insertRefundRow(p);
 
     db.prepare(
       `UPDATE orders SET status = 'refunded', voided_at = ?, voided_by = ?, void_reason = ?,
@@ -5363,7 +5554,7 @@ export function sendOutOrder(
       ? 0
       : freeOrder
         ? deliveryChargeLinesCents(snapshot)
-        : Math.min(deliveryChargeLinesCents(snapshot), order.totalCents);
+        : Math.min(deliveryChargeLinesCents(snapshot), amountDueOf(order));
     // Prepaid: the drawer pays his fee now, so a shift must be open here.
     // Checked before anything is written; an order Send out can't take at
     // all (cancelled, refunded, closed) gets setOrderStatus's own words.
@@ -5581,15 +5772,18 @@ export function markOrderServed(
       // Nothing to pay (a 100% discount): handed over and closed with no
       // payment row (payments has CHECK amount_cents != 0), as Pay's
       // "Nothing to pay — complete order" does for a cart.
-      const nothingToPay = p.amountCents === 0 && order.totalCents === 0;
+      // (Or Cheese Cash (app) covering the whole bill, 0058: its own row settles it.)
+      const due = amountDueOf(order);
+      const nothingToPay = p.amountCents === 0 && due === 0;
       if (p.amountCents <= 0 && !nothingToPay) throw new Error('Payment amount must be positive');
       // With a card rate on the order (0052) the one leg settles the bill at
-      // its rate (pos-domain splitTender); else it must be the stored total.
+      // its rate (pos-domain splitTender); else it must be the stored total
+      // (less any Cheese Cash on it).
       const settled = nothingToPay ? null : cardRateSettlement(db, order, [p]);
-      if (settled === null && p.amountCents !== order.totalCents) {
+      if (settled === null && p.amountCents !== due) {
         throw new Error(
           `Payment (Rs ${p.amountCents / 100}) must equal the total (Rs ${
-            order.totalCents / 100
+            due / 100
           })`,
         );
       }
@@ -5597,6 +5791,7 @@ export function markOrderServed(
         throw new Error('Cash tendered cannot be less than the cash amount');
       }
       if (settled) writeSettledTotals(db, order, settled, now);
+      payAppCredit(db, order, now, actor, shiftId);
       if (!nothingToPay) {
         const pid = uuidv7();
         db.prepare(
@@ -5707,8 +5902,10 @@ export function payBeforePickup(
     if (!Number.isInteger(p.amountCents) || p.amountCents <= 0) throw new Error('Payment amount must be positive');
     // The one leg settles the bill at its way's rate (0052, 0.7.45); else it must be the stored total.
     const settled = cardRateSettlement(db, order, [p]);
-    if (settled === null && p.amountCents !== order.totalCents) {
-      throw new Error(`Payment (Rs ${p.amountCents / 100}) must equal the total (Rs ${order.totalCents / 100})`);
+    // With Cheese Cash (app) on it (0058): the total less it.
+    const due = amountDueOf(order);
+    if (settled === null && p.amountCents !== due) {
+      throw new Error(`Payment (Rs ${p.amountCents / 100}) must equal the total (Rs ${due / 100})`);
     }
     if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) {
       throw new Error('Cash tendered cannot be less than the cash amount');
@@ -5716,6 +5913,7 @@ export function payBeforePickup(
     const now = nowIso();
     const shiftId = shiftForPayment(db, actor.deviceId);
     if (settled) writeSettledTotals(db, order, settled, now);
+    payAppCredit(db, order, now, actor, shiftId);
     const pid = uuidv7();
     db.prepare(
       `INSERT INTO payments
@@ -6009,11 +6207,14 @@ function settleOutsideRider(
   if (pay && pay.method !== 'cash' && pay.method !== 'easypaisa' && pay.method !== 'jazzcash') {
     throw new Error(OUTSIDE_RIDER_NO_CARD);
   }
-  const total = order.totalCents as number;
+  // What the customer pays the rider: the bill, less any Cheese Cash (app) on it (0058), whose
+  // own row the till writes with his money so the payments still add up to the bill.
+  const total = amountDueOf(order);
   const handedIn = total - keep;
 
   if (pay) {
     const shiftId = shiftForPayment(db, actor.deviceId);
+    payAppCredit(db, order, now, actor, shiftId);
     if (pay.method === 'cash') {
       if (total > 0) insertRiderPayment(db, order.id, { method: 'cash', amountCents: total, referenceNo: null }, shiftId, now, actor);
     } else {
@@ -6105,7 +6306,7 @@ export function takeRiderPayment(
     if (!isOutsideRiderOrder(order) || input.riderKeepsCents !== order.riderKeepsCents) {
       throw new Error(RIDER_WINDOW_CHANGED);
     }
-    if (!(order.totalCents > 0)) throw new Error('This order has nothing to pay');
+    if (!(amountDueOf(order) > 0)) throw new Error('This order has nothing to pay');
 
     let now = nowIso();
     const notUntil = opts.after ? Date.parse(opts.after) : NaN;
@@ -6258,11 +6459,13 @@ export function markOrderDelivered(
         throw new Error(RIDER_WINDOW_CHANGED);
       }
       // Nothing to pay (a 100% discount): he keeps nothing and hands in nothing (settleOutsideRider writes no row).
-      if (p.amountCents < 0 || (p.amountCents === 0 && order.totalCents !== 0)) throw new Error('Payment amount must be positive');
-      if (p.amountCents !== order.totalCents) {
+      // With Cheese Cash (app) on it (0058) he collects the total less it.
+      const due = amountDueOf(order);
+      if (p.amountCents < 0 || (p.amountCents === 0 && due !== 0)) throw new Error('Payment amount must be positive');
+      if (p.amountCents !== due) {
         throw new Error(
           `COD payment (Rs ${p.amountCents / 100}) must equal the total (Rs ${
-            order.totalCents / 100
+            due / 100
           })`,
         );
       }
@@ -6271,16 +6474,19 @@ export function markOrderDelivered(
     } else if (input.payment) {
       const p = input.payment;
       assertMethodFitsOrder(order.mode, p.method);
-      // Nothing to pay (a 100% discount): delivered and closed with no payment row.
-      const nothingToPay = p.amountCents === 0 && order.totalCents === 0;
+      // Nothing to pay (a 100% discount, or Cheese Cash (app) covering the whole
+      // bill, 0058): delivered and closed with no payment row of the customer's.
+      const due = amountDueOf(order);
+      const nothingToPay = p.amountCents === 0 && due === 0;
       if (p.amountCents <= 0 && !nothingToPay) throw new Error('Payment amount must be positive');
       // With a card rate on the order (0052) the one leg settles the bill at
-      // its rate (pos-domain splitTender); else it must be the stored total.
+      // its rate (pos-domain splitTender); else it must be the stored total
+      // (less any Cheese Cash on it).
       const settled = nothingToPay ? null : cardRateSettlement(db, order, [p]);
-      if (settled === null && p.amountCents !== order.totalCents) {
+      if (settled === null && p.amountCents !== due) {
         throw new Error(
           `COD payment (Rs ${p.amountCents / 100}) must equal the total (Rs ${
-            order.totalCents / 100
+            due / 100
           })`,
         );
       }
@@ -6288,6 +6494,7 @@ export function markOrderDelivered(
         throw new Error('Cash tendered cannot be less than the cash amount');
       }
       if (settled) writeSettledTotals(db, order, settled, now);
+      payAppCredit(db, order, now, actor, shiftId);
       if (!nothingToPay) {
         const pid = uuidv7();
         db.prepare(

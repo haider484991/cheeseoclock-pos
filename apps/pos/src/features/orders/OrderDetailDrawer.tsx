@@ -16,7 +16,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { APP_CREDIT_LABEL, amountDueOf, appCreditOf, formatCents } from '@cheeseoclock/pos-domain';
 import {
   discountLeavesDeliveryCharge,
   discountLeavesNoDiscountItems,
@@ -368,6 +368,13 @@ export function OrderDetailDrawer({ orderId, onClose }: DrawerProps) {
                 )}
                 <Row k="Tax" v={formatCents(o.taxCents)} />
                 <Row k="Total" v={formatCents(o.totalCents)} emphasize />
+                {/* An app order's Cheese Cash (0058): its own flat line, then what the customer pays. */}
+                {appCreditOf(o) > 0 && (
+                  <>
+                    <Row k={APP_CREDIT_LABEL} v={`− ${formatCents(appCreditOf(o))}`} tone="emerald" />
+                    <Row k="To pay" v={formatCents(amountDueOf(o))} emphasize />
+                  </>
+                )}
               </dl>
 
               {snap.payments.length > 0 && (
@@ -476,13 +483,13 @@ export function OrderDetailDrawer({ orderId, onClose }: DrawerProps) {
               {canCollect && (
                 <Button variant="success" size="md" className="w-full whitespace-nowrap" onClick={() => setCollectOpen(true)}>
                   <CreditCard className="h-4 w-4" />
-                  Collect payment · {formatCents(o.totalCents)}
+                  Collect payment · {formatCents(amountDueOf(o))}
                 </Button>
               )}
               {canTakePayment && (
                 <Button variant="success" size="md" className="w-full whitespace-nowrap" onClick={() => setPayOpen(true)}>
                   <CreditCard className="h-4 w-4" />
-                  Take payment now · {formatCents(o.totalCents)}
+                  Take payment now · {formatCents(amountDueOf(o))}
                 </Button>
               )}
               <div className="flex flex-wrap items-center gap-2">

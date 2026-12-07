@@ -248,6 +248,18 @@ describe('the menu, offers and areas as the website shows them', () => {
     expect(await shop.buy1Get1Rules()).toMatchObject({ on: true });
   });
 
+  it('APP CREDIT: appCreditBilled follows the till that last beat (its word app_credit), and only that', async () => {
+    const pg = db.pg as unknown as PGlite;
+    await heartbeat(pg, { appCredit: true });
+    expect(await siteShopPolicy().storeStatus(now())).toMatchObject({ accepting: true, appCreditBilled: true });
+    // Closed (the shop switched off, or a quiet laptop): still the till's word, but nothing can be ordered.
+    await heartbeat(pg, { appCredit: true, ageMs: 4 * 60_000 });
+    expect(await siteShopPolicy().storeStatus(now())).toMatchObject({ accepting: false, appCreditBilled: true });
+    // An older till's beat turns it off at once.
+    await heartbeat(pg, { appCredit: false });
+    expect(await siteShopPolicy().storeStatus(now())).toMatchObject({ accepting: true, appCreditBilled: false });
+  });
+
   it('leaves the Buy 1 Get 1 deals off the menu while the owner has them off', async () => {
     const menu = liveMenu();
     await publishMenu(db.pg as unknown as PGlite, {

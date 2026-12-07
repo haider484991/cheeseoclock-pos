@@ -550,6 +550,44 @@ export interface PublishedMenu {
 // exactly as today.
 
 // ---------------------------------------------------------------------------
+// APP CREDIT (phase 2, owner Dec 2026: every reward live) — the rewards app's
+// Cheese Cash on the till's bill. The contract between the till and the site.
+// ---------------------------------------------------------------------------
+//
+// THE ORDER. The rewards server takes the credit off AFTER tax: web_orders
+// keeps the shop's subtotal, discount and tax, total_cents is what is left to
+// pay, and web_orders.app_credit_cents (INT NOT NULL DEFAULT 0) the credit:
+//   subtotal − discount + tax − app_credit_cents = total_cents.
+// The bridge sends it as WebOrder.appCreditCents ONLY when above 0, so every
+// website order (and every app order without credit) is today's payload.
+//
+// THE HEARTBEAT. A till that bills it lists 'app_credit' in `features`; the
+// site stores it per beat (store_status.app_credit) like 'pickup'.
+//
+// THE SITE. The rewards server lets customers spend (ShopPolicy
+// appCreditBilled) only while the till that last beat announced 'app_credit';
+// the checkout itself still needs an open, fresh shop. The bridge GET claims
+// an order with credit only for a till whose own request says
+// `bills=app_credit` (never on an earlier heartbeat's word). An order no such
+// till takes expires after 45 minutes and the rewards server gives the credit
+// back (cancelled). One a till claimed is expired only by that till's own poll,
+// which first asks again (its ack retry, 3 days for a credit order) about the
+// orders it imported: one it billed with the credit off is never cancelled.
+//
+// THE TILL. Bills the order as the shop's full total (tax on the full bill)
+// with a flat "Cheese Cash (app)" line read with readAppCreditCents (any
+// paisa above 0); the amount due is the total less the credit, never drawer
+// cash. A void or a full refund pushes 'cancelled': the site gives the Cheese
+// Cash back. A full refund after the site was told 'delivered' is pushed as
+// 'cancelled' once more (the till records it as 'refund_told'): the
+// customer's tracker stays 'delivered', the Cheese Cash comes back, the
+// order's cashback is taken back. A part refund gives money only.
+//
+// DEPLOY ORDER. Migration 0002_app_credit (rewards-server migrations), then
+// the website, then the till. Until a till announces 'app_credit' nothing on
+// either side changes.
+
+// ---------------------------------------------------------------------------
 // THE SHOP BLOCK (sweep B2 + B4, after v0.7.30) — the shop's name, numbers,
 // address and social links, its opening hours, its website words and the
 // home page's lineup, from Settings → Shop & logo → "Website: shop details
@@ -1204,8 +1242,29 @@ export function webOrderDeliveryPercent(o: {
  * (WEBSITE DISCOUNT BY CATEGORY); the site prices a category's own % only
  * while the listening till says so — an older POS would read the parts as one
  * blended % and bill a different total.
+ * 'app_credit' (APP CREDIT, phase 2): the till bills an app order's Cheese
+ * Cash (WebOrder.appCreditCents) as its own "Cheese Cash (app)" line; the
+ * rewards app lets customers spend only while the till that last beat says
+ * so, and the bridge hands an order carrying credit only to a till that bills
+ * it — an older POS would bill the full total the customer partly paid.
  */
-export type TillFeature = 'pickup' | 'delivery_discount' | 'category_discount';
+export type TillFeature = 'pickup' | 'delivery_discount' | 'category_discount' | 'app_credit';
+
+/**
+ * APP CREDIT (phase 2): an order's Cheese Cash as the till takes it — a whole
+ * number of paisa above 0, any amount: the rewards app can draw paisa (an
+ * owner's credit of Rs 99.50, what is left of a lot), and the customer's
+ * wallet was charged exactly that, so the till must take exactly that off
+ * (it is paisa math throughout; setOrderAppCredit caps it at the bill).
+ * Anything else (absent, 0, negative, a fraction of a paisa, not a number)
+ * reads as 0: the order is billed as today, and the till's total-differs
+ * check flags it.
+ */
+export function readAppCreditCents(o: { appCreditCents?: unknown }): number {
+  const v = o.appCreditCents;
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v <= 0) return 0;
+  return v;
+}
 
 /**
  * Why a till has stopped the website taking orders by itself. It is kept
@@ -1288,7 +1347,17 @@ export interface WebOrder {
    */
   discountParts?: WebDiscountPart[];
   taxCents: number;
+  /**
+   * What the customer still pays: subtotalCents − discountCents + taxCents −
+   * appCreditCents (the tax is the shop's, on the bill before the credit).
+   */
   totalCents: number;
+  /**
+   * APP CREDIT (phase 2): the Cheese Cash an app order spent, in whole rupees,
+   * taken off AFTER tax. Sent only when above 0, and only to a till that bills
+   * it ('app_credit'); absent = 0 (every website order). readAppCreditCents.
+   */
+  appCreditCents?: number;
   paymentMethod: 'cod';
   createdAt: string;
   /** Set when the POS imports the order. */

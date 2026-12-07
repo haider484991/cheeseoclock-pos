@@ -20,6 +20,8 @@
   "r2_buckets": [{ "binding": "TILL_BACKUPS", "bucket_name": "cheeseoclock-till-backups-test" }],
   "placement": { "mode": "targeted", "region": "aws:ap-southeast-1" },
   "limits": { "cpu_ms": 30000 },
+  // As live: the owner may switch Spin & Win on (OK'd 7 Dec 2026, D4).
+  "vars": { "REWARDS_SPIN_CLEARED": "true" },
   // The rewards app's nightly job (cloudflare/worker.mjs scheduled): 21:00 UTC = 02:00 in Karachi, after the 1 AM close.
   // The rewards nightly job (02:00 Karachi). To stop it deploy with "crons": []; removing the key leaves it running.
   "triggers": { "crons": ["0 21 * * *"] },

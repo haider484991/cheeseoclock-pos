@@ -511,3 +511,32 @@ describe('the dashboard’s numbers', () => {
     expect(moneyWhole(-160)).toBe(money(-200));
   });
 });
+
+describe('APP CREDIT (phase 2): an app order paid partly with Cheese Cash', () => {
+  it('is kept, and the money page shows "Cheese Cash (app)" on its own line, never as cash', async () => {
+    const createdAt = '2026-11-20T15:00:00.000Z';
+    const app = order({
+      createdAt,
+      paidAt: createdAt,
+      docUpdatedAt: createdAt,
+      tradingDay: '2026-11-20',
+      payments: [
+        { id: 'p-ac1', method: 'app_credit', amountCents: 20_000, tenderedCents: null, at: createdAt, by: 'Test Cashier', shiftId: 'shift-1' },
+        { id: 'p-ac2', method: 'cash', amountCents: 95_000, tenderedCents: 100_000, at: createdAt, by: 'Test Cashier', shiftId: 'shift-1' },
+      ],
+    });
+    const res = await call(push.POST(bridgeReq('/api/bridge/dashboard/push', { method: 'POST', body: body({ orders: [app] }) })));
+    expect(res.status).toBe(200);
+    expect((await queries.getOrder(app.id))?.payments.map((p) => p.method)).toEqual(['app_credit', 'cash']);
+    const methods = await queries.getPaymentMethods('2026-11-20', '2026-11-20');
+    expect(methods.find((m) => m.method === 'app_credit')).toMatchObject({ cents: 20_000, orders: 1 });
+    expect(methods.find((m) => m.method === 'cash')).toMatchObject({ cents: 95_000 });
+    const { METHOD_WORDS } = await import('@/lib/dashboard/format');
+    expect(METHOD_WORDS['app_credit']).toBe('Cheese Cash (app)');
+  });
+
+  it('a way of paying the site does not know is still refused whole', async () => {
+    const odd = order({ payments: [{ id: 'p-odd', method: 'voucher' as never, amountCents: 115_000, tenderedCents: null, at: '2026-11-20T15:00:00.000Z', by: 'Test Cashier', shiftId: 'shift-1' }] });
+    expect((await call(push.POST(bridgeReq('/api/bridge/dashboard/push', { method: 'POST', body: body({ orders: [odd] }) })))).status).toBe(400);
+  });
+});

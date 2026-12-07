@@ -12,7 +12,7 @@ let ready: Promise<void> | null = null;
 export function ensureWebOrderColumns(): Promise<void> {
   if (!ready) {
     // The newest column answers for the lot (schema-on-demand): one read per instance, the ALTERs only when it is missing.
-    ready = probeThenCreate(() => sql()`SELECT discount_parts_json FROM web_orders LIMIT 0`, async () => {
+    ready = probeThenCreate(() => sql()`SELECT app_credit_cents FROM web_orders LIMIT 0`, async () => {
       await sql()`
         ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS fulfilment TEXT NOT NULL DEFAULT 'delivery'
       `;
@@ -31,6 +31,12 @@ export function ensureWebOrderColumns(): Promise<void> {
       // took something off (shared-types WebDiscountPart[] as JSON); NULL on every other order.
       await sql()`
         ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS discount_parts_json TEXT
+      `;
+      // APP CREDIT (phase 2): the Cheese Cash an app order spent (0 on every other order). Only a safety net: the
+      // rewards migration 0002_app_credit.sql adds it first (with its CHECK, outside shop hours). Without it the
+      // bridge GET's RETURNING would fail and no order would reach the till. No CHECK here: no scan of the table.
+      await sql()`
+        ALTER TABLE web_orders ADD COLUMN IF NOT EXISTS app_credit_cents INT NOT NULL DEFAULT 0
       `;
     }).catch((e) => {
       // Let the next call retry rather than caching the failure forever.

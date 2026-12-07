@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@cheeseoclock/ui';
-import { formatCents } from '@cheeseoclock/pos-domain';
+import { APP_CREDIT_LABEL, appCreditOf, formatCents } from '@cheeseoclock/pos-domain';
 import type { OrderSnapshot } from '@cheeseoclock/shared-types';
 import {
   deliveryBillOf,
@@ -40,6 +40,7 @@ const METHOD_LABEL = {
   jazzcash: 'JazzCash',
   bank_transfer: 'Bank',
   foodpanda: 'Foodpanda',
+  app_credit: APP_CREDIT_LABEL,
 } as const;
 
 export function ReceiptDialog({ snapshot, onClose }: Props) {
@@ -245,7 +246,8 @@ export function ReceiptDialog({ snapshot, onClose }: Props) {
                     <span>{formatCents(bill.deliveryChargeCents, { showSymbol: false })}</span>
                   </div>
                   <div className="flex justify-between border-t border-stone-300 pt-1 text-base font-bold dark:border-stone-700">
-                    <span>Customer pays</span>
+                    {/* With Cheese Cash (app) on it the whole bill is the "Bill total"; what the customer pays is below. */}
+                    <span>{appCreditOf(order) > 0 ? 'Bill total' : 'Customer pays'}</span>
                     <span>Rs {formatCents(bill.customerPaysCents, { showSymbol: false })}</span>
                   </div>
                   {includedTaxRow}
@@ -268,6 +270,19 @@ export function ReceiptDialog({ snapshot, onClose }: Props) {
                     <span>Rs {formatCents(order.totalCents, { showSymbol: false })}</span>
                   </div>
                   {includedTaxRow}
+                </>
+              )}
+              {/* Cheese Cash (app) spent in the app (0058): off the bill, and what is left to pay. */}
+              {appCreditOf(order) > 0 && (
+                <>
+                  <div className="flex justify-between" data-testid="receipt-app-credit">
+                    <span>{APP_CREDIT_LABEL}</span>
+                    <span>-{formatCents(appCreditOf(order), { showSymbol: false })}</span>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <span>{bill ? 'Customer pays' : 'To pay'}</span>
+                    <span>Rs {formatCents(Math.max(0, order.totalCents - appCreditOf(order)), { showSymbol: false })}</span>
+                  </div>
                 </>
               )}
             </div>

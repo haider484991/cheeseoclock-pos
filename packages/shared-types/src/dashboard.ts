@@ -229,7 +229,8 @@ export type DashChannel = 'takeaway' | 'delivery' | 'web_pickup' | 'web_delivery
 /** orders.came_by (shop-settings.ts CAME_BY), null = not asked. */
 export type DashCameBy = 'walk_in' | 'phone' | 'whatsapp' | 'website' | 'foodpanda';
 
-export type DashPaymentMethod = 'cash' | 'card' | 'easypaisa' | 'jazzcash' | 'bank_transfer' | 'foodpanda';
+/** 'app_credit': an app order's Cheese Cash (APP CREDIT, phase 2), never drawer cash. */
+export type DashPaymentMethod = 'cash' | 'card' | 'easypaisa' | 'jazzcash' | 'bank_transfer' | 'foodpanda' | 'app_credit';
 
 export interface DashOrderLine {
   /** order_items.id */

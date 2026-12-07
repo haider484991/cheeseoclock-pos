@@ -19,7 +19,7 @@ vi.mock('@/lib/rewards/context', () => ({
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-const { REWARDS_EXPORT_KEEP_DAYS, exportDay, runRewardsNightly } = await import('./nightly');
+const { REWARDS_EXPORT_KEEP_DAYS, expireHeldCredit, exportDay, runRewardsNightly } = await import('./nightly');
 const internal = await import('@/app/api/app/internal/nightly/route');
 
 /** R2 as the Worker sees it, in memory: list pages of at most `limit`, delete up to 1000 keys a call. */
@@ -106,7 +106,9 @@ describe('runRewardsNightly', () => {
     const customers = objects.get(`${dir}rw_customers.jsonl`)!.value.trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(customers).toHaveLength(1);
     expect(customers[0]).toMatchObject({ phone: PHONE, name: 'Sana', referral_code: 'SANA42' });
-    expect(JSON.parse(objects.get(`${dir}rw_schema_version.jsonl`)!.value.trim())).toMatchObject({ version: 1 });
+    // 0001_rewards and 0002_app_credit (APP CREDIT, phase 2).
+    const versions = objects.get(`${dir}rw_schema_version.jsonl`)!.value.trim().split('\n').map((l) => (JSON.parse(l) as { version: number }).version);
+    expect(versions.sort()).toEqual([1, 2]);
     const manifest = JSON.parse(objects.get(`${dir}manifest.json`)!.value) as { complete: boolean; tables: Array<{ table: string; rows: number; written: boolean }> };
     expect(manifest.complete).toBe(true);
     expect(manifest.tables.find((t) => t.table === 'rw_customers')).toEqual({ table: 'rw_customers', rows: 1, complete: true, written: true });
@@ -172,6 +174,41 @@ describe('runRewardsNightly', () => {
     const summary = await runRewardsNightly({ db: broken, bucket: memoryBucket().bucket, now: NOW, log: () => undefined });
     expect(summary.nightly.ok).toBe(false);
     expect(summary.export.ok).toBe(false);
+  });
+
+  it('APP CREDIT: an app order still holding Cheese Cash past 45 minutes is cancelled tonight; nothing else moves', async () => {
+    quiet();
+    const pg = await siteDb({ rewards: true });
+    const order = async (id: string, createdAt: string, creditCents: number, status = 'new') =>
+      pg.query(
+        `INSERT INTO web_orders (id, status, customer_name, customer_phone, address_line, items_json, subtotal_cents, tax_cents,
+                                 total_cents, created_at, app_credit_cents)
+         VALUES ($1, $2, 'Sana', $3, 'House 1', '[]', 100000, 15000, $4, $5, $6)`,
+        [id, status, PHONE, 115_000 - creditCents, createdAt, creditCents],
+      );
+    const held = crypto.randomUUID();
+    const fresh = crypto.randomUUID();
+    const website = crypto.randomUUID();
+    const taken = crypto.randomUUID();
+    await order(held, '2026-12-05T19:00:00.000Z', 20_000); // two hours before the cron
+    await order(fresh, '2026-12-05T20:30:00.000Z', 20_000); // 30 minutes: a till may still take it
+    await order(website, '2026-12-05T19:00:00.000Z', 0); // no credit: waits for the till's poll, as before
+    await order(taken, '2026-12-05T19:00:00.000Z', 20_000, 'accepted');
+    // Claimed by a till whose ack never landed (shut at closing): it may have billed it with the credit off.
+    const claimed = crypto.randomUUID();
+    await order(claimed, '2026-12-05T19:00:00.000Z', 20_000);
+    await pg.query(`UPDATE web_orders SET claimed_by = 'till-1', claimed_at = '2026-12-05T19:01:00.000Z' WHERE id = $1`, [claimed]);
+    const summary = await runRewardsNightly({ db: pgliteDb(pg), bucket: null, now: NOW, log: () => undefined });
+    expect(summary.nightly.ok).toBe(true);
+    const rows = (await pg.query<{ id: string; status: string }>('SELECT id, status FROM web_orders')).rows;
+    const status = new Map(rows.map((r) => [r.id, r.status]));
+    expect(status.get(held)).toBe('cancelled');
+    expect(status.get(fresh)).toBe('new');
+    expect(status.get(website)).toBe('new');
+    expect(status.get(taken)).toBe('accepted');
+    expect(status.get(claimed)).toBe('new');
+    // Again: nothing more to do.
+    expect(await expireHeldCredit(pgliteDb(pg), NOW)).toBe(0);
   });
 });
 

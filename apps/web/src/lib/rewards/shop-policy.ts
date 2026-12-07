@@ -151,8 +151,11 @@ export function siteShopPolicy(): ShopPolicy {
       deliveryPercent: s.deliveryDiscountPercent,
       pickupCategoryPercents: categoryPercents(s.pickupCategoryPercents),
       deliveryCategoryPercents: categoryPercents(s.deliveryCategoryPercents),
-      // No till bills an app's Cheese Cash on its own line yet (launch decision D2).
-      appCreditBilled: false,
+      // APP CREDIT (phase 2): the till that last beat announced 'app_credit' bills an app's Cheese Cash on its own
+      // line; an older till's first beat turns it off at once (launch decision D2). Not tied to a fresh beat, so the
+      // app's welcome gift and Refer & Earn do not vanish each night the laptop is off: spending itself still needs
+      // `accepting` (an open, fresh shop), and the bridge hands an order with credit only to a till that bills it.
+      appCreditBilled: s.appCreditBilled === true,
     };
   }
 

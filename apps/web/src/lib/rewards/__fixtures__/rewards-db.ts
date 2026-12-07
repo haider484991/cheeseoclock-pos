@@ -11,12 +11,18 @@ import type { PublishedMenu } from '@cheeseoclock/shared-types';
 const SITE_SCHEMA = () => readFileSync(new URL('../../../../db/schema.sql', import.meta.url), 'utf8');
 export const REWARDS_MIGRATION = () =>
   readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0001_rewards.sql', import.meta.url), 'utf8');
+/** Phase 2 (APP CREDIT): web_orders.app_credit_cents and store_status.app_credit, schema version 2. */
+export const APP_CREDIT_MIGRATION = () =>
+  readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0002_app_credit.sql', import.meta.url), 'utf8');
 
 export async function siteDb(options: { rewards: boolean }): Promise<PGlite> {
   const pg = new PGlite();
   await pg.exec(`CREATE ROLE cheeseoclock_web NOLOGIN; GRANT USAGE, CREATE ON SCHEMA public TO cheeseoclock_web;`);
   await pg.exec(`SET ROLE cheeseoclock_web; ${SITE_SCHEMA()}; RESET ROLE;`);
-  if (options.rewards) await pg.exec(REWARDS_MIGRATION());
+  if (options.rewards) {
+    await pg.exec(REWARDS_MIGRATION());
+    await pg.exec(APP_CREDIT_MIGRATION());
+  }
   return pg;
 }
 
@@ -66,14 +72,18 @@ export async function publishMenu(pg: PGlite, menu: PublishedMenu): Promise<void
 
 /**
  * The till's heartbeat as the live one was on 5 Dec 2026: open, pick-up on, and billing the delivery % and the
- * categories' own (the % themselves come from the stored block: 10% off, Pizza 20%). `ageMs` makes it stale.
+ * categories' own (the % themselves come from the stored block: 10% off, Pizza 20%). `ageMs` makes it stale;
+ * `appCredit` is a phase-2 till that bills an app order's Cheese Cash (heartbeat 'app_credit').
  */
-export async function heartbeat(pg: PGlite, options: { accepting?: boolean; ageMs?: number } = {}): Promise<void> {
+export async function heartbeat(
+  pg: PGlite,
+  options: { accepting?: boolean; ageMs?: number; appCredit?: boolean } = {},
+): Promise<void> {
   await pg.query(
-    `INSERT INTO store_status (id, accepting_orders, device_id, updated_at, pickup, pickup_discount_pct, delivery_discount, category_discount)
-     VALUES (1, $1, 'till-test', now() - ($2::int * interval '1 millisecond'), true, 10, true, true)
+    `INSERT INTO store_status (id, accepting_orders, device_id, updated_at, pickup, pickup_discount_pct, delivery_discount, category_discount, app_credit)
+     VALUES (1, $1, 'till-test', now() - ($2::int * interval '1 millisecond'), true, 10, true, true, $3)
      ON CONFLICT (id) DO UPDATE SET accepting_orders = EXCLUDED.accepting_orders, updated_at = EXCLUDED.updated_at,
-       pickup = true, pickup_discount_pct = 10, delivery_discount = true, category_discount = true`,
-    [options.accepting ?? true, options.ageMs ?? 0],
+       pickup = true, pickup_discount_pct = 10, delivery_discount = true, category_discount = true, app_credit = EXCLUDED.app_credit`,
+    [options.accepting ?? true, options.ageMs ?? 0, options.appCredit ?? false],
   );
 }

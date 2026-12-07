@@ -49,7 +49,13 @@ export type PaymentMethod =
   | 'jazzcash'
   | 'bank_transfer'
   /** Settled by the platform (migration 0020) — never drawer cash. Only foodpanda orders use it. */
-  | 'foodpanda';
+  | 'foodpanda'
+  /**
+   * APP CREDIT (phase 2): an app order's Cheese Cash, written only by the main
+   * process from orders.app_credit_cents — never drawer cash, never taken from
+   * a screen, never in CHANGEABLE_PAYMENT_METHODS.
+   */
+  | 'app_credit';
 
 export interface Order {
   id: UUID;
@@ -66,6 +72,12 @@ export interface Order {
   discountCents: Cents;
   taxCents: Cents;
   totalCents: Cents;
+  /**
+   * APP CREDIT (phase 2): the Cheese Cash an app order spent
+   * (orders.app_credit_cents), settled as an 'app_credit' payment; the amount
+   * due is totalCents less it. Absent = 0 (every other order).
+   */
+  appCreditCents?: Cents;
   /**
    * The bill if paid entirely by card, wallet or bank transfer
    * (orders.digital_total_cents, migration 0052): the same lines and

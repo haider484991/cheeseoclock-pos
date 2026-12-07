@@ -11,12 +11,15 @@ import {
   type ServerLogEvent,
 } from '@cheeseoclock/rewards-server';
 import type { R2BucketLike } from '@/lib/backup-objects';
+import { unconfirmedOrderCutoff } from '@/lib/store-status';
 import { jobLog, rewardsDb } from './context';
 
 /**
  * The rewards app's nightly job (map s10, launch decision D11): the Worker's cron at 21:00 UTC (02:00 in Karachi, after
  * the 1 AM close) calls /api/app/internal/nightly, which runs this.
  *
+ * 0. APP CREDIT (phase 2): an app order holding Cheese Cash that no till took in 45 minutes is cancelled now
+ *    (expireHeldCredit), not at the next morning's first till poll, so step 1 gives the credit back tonight.
  * 1. runNightlyBatches: first the app orders whose final status the till's hook missed (reconcileAppOrders: the bridge's
  *    45-minute auto-cancel, a failed hook), then old rate-limit events, sign-in challenges and sessions are pruned, then
  *    each customer's level, lapsed credit and expiry reminders, in batches within a time budget. A pass cut short goes
@@ -155,6 +158,23 @@ async function cleanOld(bucket: R2BucketLike, now: Date): Promise<RewardsNightly
   return { ok: true, deleted: doomed.length, days: [...days].sort() };
 }
 
+/**
+ * App orders still 'new' past the unconfirmed-order cutoff that hold Cheese Cash: cancelled exactly as the bridge GET's
+ * 45-minute expiry does (lib/store-status UNCONFIRMED_ORDER_TTL_MS), so reconcileAppOrders gives the credit back the
+ * same night. Only orders with credit, and only those NO till has claimed: one a till claimed may be on its board,
+ * billed with the credit off, its ack lost (the laptop shut at closing); that till's own next poll settles it (the
+ * bridge GET, after its ack retry). Every other order waits for the till's next poll, as before. The count.
+ */
+export async function expireHeldCredit(db: Db, now: Date): Promise<number> {
+  const rows = await db.query<{ id: unknown }>(
+    `UPDATE web_orders SET status = 'cancelled', updated_at = now()
+      WHERE status = 'new' AND app_credit_cents > 0 AND claimed_by IS NULL AND created_at < $1
+      RETURNING id`,
+    [unconfirmedOrderCutoff(now.getTime())],
+  );
+  return rows.length;
+}
+
 /** The whole nightly run. Never throws: each step's outcome is in the summary (counts only). */
 export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<RewardsNightlySummary> {
   const now = deps.now ?? new Date();
@@ -167,6 +187,8 @@ export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<
   try {
     // Before the rewards migration there is nothing to do: 'unavailable', not a missing-table error each night.
     if (!(await schemaReady(db))) throw new HandlerError('unavailable', UNAVAILABLE_MESSAGE);
+    // Never stops the rest: before 0002_app_credit (no column) or on a failure, the till's next poll expires them.
+    await expireHeldCredit(db, now).catch((e: unknown) => console.error('rewards nightly: held credit not expired:', why(e)));
     const run = await runNightlyBatches(db, now, { budgetMs: deps.budgetMs ?? NIGHTLY_BUDGET_MS, log });
     nightly = {
       ok: true,
