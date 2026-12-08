@@ -4,11 +4,12 @@ import { int, type Db, type Row } from './db';
 import { HandlerError, UNAVAILABLE_MESSAGE } from './errors';
 
 /**
- * The rw_schema_version this code needs: migrations/0004_deleted_welcome_devices.sql writes 4 (the welcome and
- * launch-offer checks read rw_deleted_welcome_devices at every checkout, Delete account writes it). 0001 writes 1,
- * 0002 writes 2 and 0003 (the birthday and profession columns, read on every sign-in) writes 3; they run first.
+ * The rw_schema_version this code needs: migrations/0005_daily_quiz.sql writes 5 (the study columns are read on every
+ * sign-in, the daily spin reads rw_spins.spin_no, the quiz writes rw_quiz_rounds). 0001 writes 1, 0002 writes 2, 0003
+ * (the birthday and profession columns) writes 3 and 0004 (rw_deleted_welcome_devices, read at every checkout) writes 4;
+ * they run first.
  */
-export const REQUIRED_SCHEMA_VERSION = 4;
+export const REQUIRED_SCHEMA_VERSION = 5;
 
 /** Set once this isolate has seen a good schema; a missing one is checked again on the next request. */
 let confirmed = false;

@@ -21,6 +21,9 @@ import { money } from './format';
  * The app launch offer (owner, 8 Dec 2026) is a credit switch too: while it is on, the welcome gift is the launch
  * item's price back, so the welcome amount and its first-order rule say they wait (launchWelcomeNote,
  * launchQualifyingNote). Its last day may be left empty: no end date ('optionalDate').
+ * The daily quiz (owner, 8 Dec 2026; the rewards app's docs/QUIZ-SPEC.md) sits next to Spin & Win: its prize is an
+ * extra spin, so customers see it only while the wheel runs for them, and its switch says so while Spin is off in the
+ * form (quizNote). It is not locked: it pays nothing by itself.
  *
  * The levels carry the shop's menu names, so customers learn the menu: Crispy Signature, Cheesy Star, Crown Crust
  * (LEVEL_WORD). The keys stay cheddar, gouda and parmesan everywhere in code, the database and the API.
@@ -63,6 +66,10 @@ export const SPIN_TILL_WAITING = 'Spin & Win starts once the till puts Cheese Ca
 export const SPIN_NEEDS_SPEND = 'Its prizes are Cheese Cash: needs Spend on.';
 /** Under the switches whose credit is only any use on an order (the rewards server refuses them while Spend is off). */
 export const NEEDS_SPEND = 'Gives Cheese Cash for orders: needs Spend on.';
+// Owner approved 2026-12-08 (daily quiz, via the user)
+export const QUIZ_HELP = 'A short quiz in the app: passing a round wins one more spin that day.';
+// Owner approved 2026-12-08 (daily quiz, via the user)
+export const QUIZ_NEEDS_SPIN = 'Its prize is an extra spin: needs Spin & Win on.';
 
 /** Switches that stay off here: the reason shown beside each. */
 export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
@@ -151,6 +158,18 @@ export function spendNote(tillBillsCredit: boolean): string {
   return tillBillsCredit ? SPEND_TILL_READY : SPEND_TILL_WAITING;
 }
 
+/** Under the Daily quiz switch, from the form's Spin switch as it is now: its prize is a spin, so it needs the wheel. */
+export function quizNote(settings: Pick<RewardSettings, 'spinEnabled'>): string {
+  return settings.spinEnabled ? QUIZ_HELP : QUIZ_NEEDS_SPIN;
+}
+
+/** Under Right answers to pass: out of how many (the rewards server refuses more than the questions in a round). */
+export function quizPassNote(settings: Pick<RewardSettings, 'quizQuestionsPerRound'>): string {
+  const n = settings.quizQuestionsPerRound;
+  // Owner approved 2026-12-08 (daily quiz, via the user)
+  return `out of ${n} question${n === 1 ? '' : 's'}`;
+}
+
 /** The line under the Spin switch, or null once customers can spend its prizes (the till bills them and Spend is on). */
 export function spinNote(tillBillsCredit: boolean, spendOn: boolean): string | null {
   if (!tillBillsCredit) return SPIN_TILL_WAITING;
@@ -178,6 +197,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
       { path: ['birthdayEnabled'], label: 'Birthday gift', kind: 'switch', help: NEEDS_SPEND },
       { path: ['spendEnabled'], label: 'Spend Cheese Cash on an order', kind: 'switch' },
       { path: ['spinEnabled'], label: 'Spin & Win', kind: 'switch' },
+      // Owner approved 2026-12-08 (daily quiz, via the user)
+      { path: ['quizEnabled'], label: 'Daily quiz', kind: 'switch', liveHelp: quizNote },
     ],
   },
   {
@@ -313,6 +334,18 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
       { path: ['spinBigPrizeCooldownDays'], label: 'One big prize per customer every', kind: 'days' },
       { path: ['orderSpinCapBps'], label: 'Spin after an order: worth at most', kind: 'percent', help: 'of that order’s food' },
       { path: ['orderSpinPrizeValidDays'], label: 'Spin-after-order prize lasts', kind: 'days' },
+    ],
+  },
+  {
+    // OWNER-CHECK: new 2026-12-08 (daily quiz: the numbers are the plan's proposals, for the owner to approve)
+    id: 'quiz',
+    title: 'Daily quiz',
+    fields: [
+      { path: ['quizQuestionsPerRound'], label: 'Questions in a round', kind: 'count', help: '3 to 10' },
+      { path: ['quizPassCorrect'], label: 'Right answers to pass', kind: 'count', liveHelp: quizPassNote },
+      { path: ['quizSecondsPerQuestion'], label: 'Seconds per question', kind: 'count', help: '10 to 90' },
+      { path: ['quizRoundsPerDay'], label: 'Tries a day', kind: 'count', help: 'rounds one customer can start in a spin day' },
+      { path: ['quizSpinsPerDay'], label: 'Extra spins a day', kind: 'count', help: 'each passed round wins one, up to this; 0: none' },
     ],
   },
 ];

@@ -56,6 +56,16 @@ export const API_ERROR_CODES = [
   'wrong_code',
   /** Setting or changing a birthday while the birthday gift is off (HTTP 403). Removing one always works. */
   'birthday_off',
+  /** The daily quiz is off for customers (HTTP 403). */
+  'quiz_off',
+  /** Outside quiz hours, the spin hours (HTTP 409). */
+  'quiz_closed',
+  /** Today's quiz tries are used (HTTP 409). */
+  'no_rounds_left',
+  /** The answer is not for the question on screen, or the round is finished (HTTP 409): read the round again. */
+  'wrong_question',
+  /** POST spin/extra with no extra spin left today (HTTP 409). */
+  'no_extra_spin',
   'internal',
   /** The app's server is not ready (its tables are missing or older than the code): HTTP 503. Try again later. */
   'unavailable',

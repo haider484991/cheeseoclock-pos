@@ -6,6 +6,7 @@ import {
   birthdayGiftOf,
   dayKeyStart,
   flagsOf,
+  groupBelongsTo,
   levelProgress,
   nextGiftOn,
   publicRules,
@@ -86,6 +87,7 @@ export async function profileOf(db: Db, customer: Customer, settings: RewardSett
     lastBirthdayGiftOn: lastGiftOn,
     birthdayNext,
     firstDeliveredAt: first?.toISOString() ?? null,
+    study: customer.study,
   };
 }
 
@@ -183,9 +185,11 @@ const sameBirthday = (a: Customer['birthday'], b: Customer['birthday']) =>
   a !== null && b !== null && a.day === b.day && a.month === b.month;
 
 /**
- * PATCH me: the customer's name (English letters, as the till prints it), birthday (day and month) and work; null
- * removes the birthday or the work. Setting or changing the birthday needs the gift on (`birthday_off`); the same date
- * again changes nothing, so its 7-day wait is not restarted; removing always works. 20 calls a day.
+ * PATCH me: the customer's name (English letters, as the till prints it), birthday (day and month), work and study
+ * track; null removes the birthday, the work or the study track. Setting or changing the birthday needs the gift on
+ * (`birthday_off`); the same date again changes nothing, so its 7-day wait is not restarted; removing always works.
+ * A study track makes the work 'student'; any other work (or none) removes the study track (docs/QUIZ-SPEC.md 2.5).
+ * 20 calls a day.
  */
 export async function updateProfile(ctx: HandlerContext, input: EndpointInput): Promise<UpdateProfileResponse> {
   const session = await requireSession(ctx);
@@ -208,6 +212,18 @@ export async function updateProfile(ctx: HandlerContext, input: EndpointInput): 
       changes.birthday = { ...body.birthday, setAt: ctx.now };
     }
     if (body.profession !== undefined) changes.profession = body.profession;
+    // The daily quiz's "What do you study?" (2.5): only a student has one. The contract refuses a study track sent with
+    // another work answer.
+    if (body.study !== undefined && body.study !== null) {
+      const { level, group } = body.study;
+      // Already checked by StudySchema; this narrows the group's type.
+      if (!groupBelongsTo(level, group)) fail('bad_request', 'The request is not valid');
+      changes.study = { level, group };
+      changes.profession = 'student';
+    } else if (body.study === null && c.study !== null) {
+      changes.study = null;
+    }
+    if (body.profession !== undefined && changes.profession !== 'student' && c.study !== null) changes.study = null;
     const customer = (await updateProfileFields(db, c.id, changes)) ?? c;
     return { name: customer.name, profile: await profileOf(db, customer, settings, ctx.now) };
   });

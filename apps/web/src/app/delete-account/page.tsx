@@ -54,8 +54,9 @@ export default async function DeleteAccountPage() {
           <li>Your number and name.</li>
           <li>Your invite code.</li>
           <li>Your saved addresses.</li>
-          {/* OWNER-CHECK: new line 2026-12-08 (profile: birthday and work) */}
-          <li>Your birthday and your type of work, if you saved them.</li>
+          {/* OWNER-CHECK: new line 2026-12-08 (profile: birthday and work). Changed 2026-12-09 (the quiz). */}
+          <li>Your birthday, your type of work and what you study, if you saved them.</li>
+          <li>Your quiz rounds.</li>
           {/* OWNER-CHECK: changed 2026-12-08 (owner decision, rewards app D10): a phone's scrambled code can stay (What
               we keep), so this line no longer says every phone record goes. Was: "The phones you signed in on, and
               your sign-in codes. You are signed out everywhere." */}

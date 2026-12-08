@@ -4,6 +4,7 @@ import { isValidBirthday } from '../engine/birthday';
 import { CustomerNameSchema } from '../names';
 import { LEVELS } from '../settings';
 import { BpsSchema, CentsSchema, CountSchema, DayKeySchema, HttpsUrlSchema, IdSchema, ImageRefSchema, IsoDateTimeSchema, PhoneSchema } from './common';
+import { StudySchema } from './quiz';
 import { FlagsSchema, PublicRulesSchema } from './rules';
 
 export const LevelSchema = z.enum(LEVELS);
@@ -121,6 +122,11 @@ export const ProfileSchema = z.object({
   birthdayNext: BirthdayNextSchema.nullable(),
   /** The first delivered app order (the 24 hours "What do you do?" may show in). */
   firstDeliveredAt: IsoDateTimeSchema.nullable(),
+  /**
+   * "What do you study?" (students only, docs/QUIZ-SPEC.md): picks the daily quiz's subjects. Null: not a student, or
+   * not answered. Default keeps a new app working against an old server.
+   */
+  study: StudySchema.nullable().default(null),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -181,6 +187,15 @@ export const UpdateProfileRequestSchema = z
     name: CustomerNameSchema.optional(),
     birthday: BirthdaySchema.nullable().optional(),
     profession: ProfessionSchema.nullable().optional(),
+    /**
+     * Setting it also sets profession to 'student'. Setting profession to anything but 'student' (or null) removes it.
+     * Sending both with a profession other than 'student' is refused.
+     */
+    study: StudySchema.nullable().optional(),
+  })
+  .refine((b) => !(b.study != null && b.profession != null && b.profession !== 'student'), {
+    message: 'Only a student has a study track',
+    path: ['study'],
   })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: 'Nothing to change' });
 /** What the app sends. */

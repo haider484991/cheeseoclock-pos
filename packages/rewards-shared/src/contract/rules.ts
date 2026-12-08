@@ -25,6 +25,11 @@ export const FlagsSchema = z.object({
    * GET me `launchOffer`. False from a server that predates it.
    */
   launchOfferEnabled: z.boolean().default(false),
+  /**
+   * The daily quiz (docs/QUIZ-SPEC.md): on, and Spin & Win on for customers (its prize is an extra spin). False from a
+   * server that predates it.
+   */
+  quizEnabled: z.boolean().default(false),
 });
 export type Flags = z.infer<typeof FlagsSchema>;
 
@@ -80,6 +85,8 @@ export function flagsOf(s: RewardSettings, spendAvailable = false, now?: Date): 
     birthdayEnabled: s.birthdayEnabled && spendEnabled,
     // The launch offer is the welcome gift while it runs: offered under the same switches.
     launchOfferEnabled: welcomeEnabled && (now === undefined ? s.launchOfferEnabled : launchOfferLive(s, now)),
+    // The quiz's prize is an extra spin: offered only while the wheel runs for customers.
+    quizEnabled: s.quizEnabled && s.spinEnabled && spendEnabled,
   };
 }
 

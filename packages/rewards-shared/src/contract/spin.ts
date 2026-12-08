@@ -46,9 +46,33 @@ export const SpinTodayResponseSchema = z.object({
   lastResult: SpinResultSchema.nullable(),
   /** Next 1 PM opening while closed. */
   opensAt: IsoDateTimeSchema.nullable(),
+  /**
+   * Extra spins earned by passing today's quiz (docs/QUIZ-SPEC.md): `available` = earned - used. Null while the quiz
+   * is off (and from a server that predates it). Spun with POST spin/extra, never POST spin.
+   */
+  extra: z
+    .object({
+      earned: CountSchema,
+      used: CountSchema,
+      available: CountSchema,
+      /** The most the quiz can earn in one day (quizSpinsPerDay). */
+      max: CountSchema,
+      /** Today's extra spins, oldest first. */
+      results: z.array(SpinResultSchema),
+    })
+    .nullable()
+    .default(null),
 });
 export type SpinTodayResponse = z.infer<typeof SpinTodayResponseSchema>;
 
 /** POST spin (with an Idempotency-Key header). */
 export const SpinResponseSchema = SpinResultSchema;
 export type SpinResponse = z.infer<typeof SpinResponseSchema>;
+
+/**
+ * POST spin/extra (with an Idempotency-Key header): one extra spin the quiz earned today. Same wheel, odds and prize
+ * pools as the daily spin, but it never adds to the streak or pays the streak reward: landing on the streak slice is
+ * "no prize this time" (`prize` and `streakReward` null, `streak` unchanged).
+ */
+export const SpinExtraResponseSchema = SpinResultSchema;
+export type SpinExtraResponse = z.infer<typeof SpinExtraResponseSchema>;

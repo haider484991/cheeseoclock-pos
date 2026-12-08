@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 // The 8 Dec lines (About you, 18 and over, what Delete account keeps). Moves with lib/app-pages.test.ts.
-const UPDATED = '8 December 2026';
+const UPDATED = '9 December 2026';
 
 export default async function PrivacyPage() {
   await requireStoredFacts();
@@ -156,14 +156,17 @@ export default async function PrivacyPage() {
             (hashed) id of the app on your phone and of your internet address, to limit sign-in tries and to give each
             welcome gift only once.
           </li>
-          {/* OWNER-CHECK: new 2026-12-08 */}
+          {/* OWNER-CHECK: new 2026-12-08. Changed 2026-12-09 (the quiz): what a student studies, and the quiz rounds. */}
           <li>
             <strong className="text-cream">About you:</strong> your name, in English letters, as we print it on your
             orders. If you choose to add them, your birthday (day and month only, never the year) for the birthday gift,
-            and the kind of work you do. We only count how many customers do each kind of work, so we can plan deals:
-            nobody is shown offers based on their answer. Only {name} sees these; they are not shared with Meta, Google or
-            anyone else. You can change your name, birthday or work, or remove the birthday or work, any time in Account.
-            They stay until you remove them or delete your account.
+            the kind of work you do, and, if you are a student, what you study (your level and group, such as Inter
+            Pre-Medical), which picks the subjects of your quiz in the app. We only count how many customers do each kind of
+            work, so we can plan deals: nobody is shown offers based on their answer. If you play the quiz, we keep
+            your rounds (the questions asked, your answers and your score) to count your tries and give the extra spin.
+            Only {name} sees these; they are not shared with Meta, Google or anyone else. You can change your name,
+            birthday, work or what you study, or remove the birthday, work or what you study, any time in Account. They
+            stay until you remove them or delete your account.
           </li>
           <li>
             <strong className="text-cream">On your phone:</strong> the app keeps its sign-in key in Android’s secure storage,
@@ -191,7 +194,7 @@ export default async function PrivacyPage() {
             rewards". */}
         <p>
           To delete your account, open the app and go to Account, then Delete account. Your number, name, birthday, work,
-          invite code, saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep
+          what you study, quiz rounds, invite code, saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep
           your order records, with the name, number and address on them, for the shop’s sales and tax records, and your
           Cheese Cash history, with no number or name on it. We also keep scrambled codes of your phone number and of the
           app on your phone, so the welcome gift can’t be claimed twice, and the dates of any welcome or birthday gift, so

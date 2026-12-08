@@ -511,6 +511,8 @@ describe('no sentence true only for today’s hours or payments is typed outside
     ['app/sitemap.ts', 'daily'],
     // A question; its answer is the owner's payments (page-copy BURGER_FAQ_PAY: "No — the rider takes …").
     ['app/burger-delivery-dha-karachi/page.tsx', 'Is payment cash only?'],
+    // The owner dashboard's name for the rewards app's daily quiz (its switch and its group), not the shop's hours.
+    ['lib/dashboard/rewards-form.ts', 'Daily quiz'],
   ];
 
   it('today’s website source: every such sentence is a Copy’s claimed `text`', () => {

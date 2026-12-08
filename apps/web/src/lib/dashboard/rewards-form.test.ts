@@ -16,6 +16,8 @@ import {
   LEVEL_WORD,
   LOCKED_SWITCHES,
   NEEDS_SPEND,
+  QUIZ_HELP,
+  QUIZ_NEEDS_SPIN,
   SETTING_GROUPS,
   SPEND_TILL_READY,
   SPEND_TILL_WAITING,
@@ -38,6 +40,8 @@ import {
   parseField,
   pathKey,
   percentToBps,
+  quizNote,
+  quizPassNote,
   rupeesToCents,
   settingsPatch,
   spendNote,
@@ -239,6 +243,66 @@ describe('the app launch offer (owner, 8 Dec 2026: the launch item’s price bac
     expect(launchQualifyingNote({ launchOfferEnabled: false })).toBe('');
     expect(launchWelcomeNote({ launchOfferEnabled: true })).toBe('Not used while the app launch offer is on: the launch item’s price comes back instead');
     expect(launchQualifyingNote({ launchOfferEnabled: true })).toBe('While the app launch offer is on, this decides only the inviter’s Refer & Earn');
+  });
+});
+
+describe('the daily quiz (owner, 8 Dec 2026: passing a round wins an extra spin)', () => {
+  const QUIZ_NUMBERS = ['quizQuestionsPerRound', 'quizPassCorrect', 'quizSecondsPerQuestion', 'quizRoundsPerDay', 'quizSpinsPerDay'];
+
+  it('its switch sits right after Spin & Win; its group follows Spin & Win’s, with the five numbers in plain words', () => {
+    const switches = SETTING_GROUPS.find((g) => g.id === 'switches')?.fields.map((f) => pathKey(f.path)) ?? [];
+    expect(switches.indexOf('quizEnabled')).toBe(switches.indexOf('spinEnabled') + 1);
+    expect(field('quizEnabled')).toMatchObject({ label: 'Daily quiz', kind: 'switch', liveHelp: quizNote });
+    const ids = SETTING_GROUPS.map((g) => g.id);
+    expect(ids.indexOf('quiz')).toBe(ids.indexOf('spin') + 1);
+    const group = SETTING_GROUPS.find((g) => g.id === 'quiz');
+    expect(group?.title).toBe('Daily quiz');
+    expect(group?.fields.map((f) => pathKey(f.path))).toEqual(QUIZ_NUMBERS);
+    expect(group?.fields.map((f) => [f.label, f.kind])).toEqual([
+      ['Questions in a round', 'count'],
+      ['Right answers to pass', 'count'],
+      ['Seconds per question', 'count'],
+      ['Tries a day', 'count'],
+      ['Extra spins a day', 'count'],
+    ]);
+    expect(field('quizPassCorrect').liveHelp).toBe(quizPassNote);
+  });
+
+  it('is not locked and does not wait for Spend (it pays nothing by itself); its switch says it needs Spin & Win', () => {
+    for (const key of ['quizEnabled', ...QUIZ_NUMBERS]) {
+      expect(lockedReason(field(key)), key).toBeNull();
+      expect(spendWaits(field(key), false), key).toBe(false);
+    }
+    expect(Object.keys(LOCKED_SWITCHES)).not.toContain('quizEnabled');
+    expect(CREDIT_SWITCHES).not.toContain('quizEnabled');
+    expect(quizNote({ spinEnabled: false })).toBe(QUIZ_NEEDS_SPIN);
+    expect(quizNote({ spinEnabled: true })).toBe(QUIZ_HELP);
+    expect(QUIZ_NEEDS_SPIN).toBe('Its prize is an extra spin: needs Spin & Win on.');
+  });
+
+  it('the pass mark says out of how many, from the questions box as typed', () => {
+    expect(quizPassNote(DEFAULT_SETTINGS)).toBe('out of 5 questions');
+    expect(quizPassNote({ quizQuestionsPerRound: 8 })).toBe('out of 8 questions');
+  });
+
+  it('the defaults: off, rounds of 5, 4 to pass, 30 seconds, 3 tries, 2 extra spins; each reads back exactly', () => {
+    expect(DEFAULT_SETTINGS.quizEnabled).toBe(false);
+    expect(SAFE_FALLBACK_SETTINGS.quizEnabled).toBe(false);
+    expect(QUIZ_NUMBERS.map((key) => valueAt(DEFAULT_SETTINGS, [key]))).toEqual([5, 4, 30, 3, 2]);
+    for (const key of QUIZ_NUMBERS) {
+      const f = field(key);
+      expect(parseField(f, fieldText(f, valueAt(DEFAULT_SETTINGS, f.path))), key).toEqual({ value: valueAt(DEFAULT_SETTINGS, f.path) });
+    }
+    expect(parseField(field('quizSecondsPerQuestion'), 'half a minute')).toEqual({ error: 'Type a whole number' });
+  });
+
+  it('a save sends only what changed; the history says it in words', () => {
+    const on = withValueAt(DEFAULT_SETTINGS, ['quizEnabled'], true);
+    expect(settingsPatch(DEFAULT_SETTINGS, on)).toEqual({ quizEnabled: true });
+    expect(settingsPatch(DEFAULT_SETTINGS, withValueAt(DEFAULT_SETTINGS, ['quizSpinsPerDay'], 1))).toEqual({ quizSpinsPerDay: 1 });
+    expect(describeChange('quizEnabled', false, true)).toEqual(['Daily quiz: Off → On']);
+    expect(describeChange('quizPassCorrect', 4, 3)).toEqual(['Right answers to pass: 4 → 3']);
+    expect(describeChange('quizSecondsPerQuestion', 30, 45)).toEqual(['Seconds per question: 30 → 45']);
   });
 });
 

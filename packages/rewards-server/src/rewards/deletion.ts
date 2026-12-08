@@ -13,7 +13,7 @@ import { keepWelcomeDevices } from './welcome';
  * - every sign-in session row is DELETED (with its device and network hashes), and every sign-in challenge of the phone;
  * - saved addresses and devices are removed; app orders lose their device hash and address key;
  * - the phone, name and invite code go (the code also from the invites it made: it is built from the name), and the
- *   birthday (with its save time) and work answer;
+ *   birthday (with its save time), work answer and study track; the daily quiz's rounds are deleted;
  * - the phone's keyed hash stays on the row, so a new account on the same number never gets a second welcome (nor a
  *   second birthday gift within 365 days); the row still links to the account's app orders, and they to the shop's
  *   order rows below (with the number in the clear), so this hash is not anonymous;
@@ -57,9 +57,12 @@ export async function deleteCustomerData(db: Db, customerId: string, now: Date):
     await tx.query('DELETE FROM rw_addresses WHERE customer_id = $1', [customer.id]);
     await tx.query('DELETE FROM rw_devices WHERE customer_id = $1', [customer.id]);
     await tx.query(`UPDATE rw_referrals SET code = 'DELETED' WHERE inviter_id = $1`, [customer.id]);
+    // The daily quiz's rounds go (docs/QUIZ-SPEC.md 2.5); the spins they paid for stay, like every spin (their
+    // quiz_round_id becomes NULL: the foreign key is ON DELETE SET NULL).
+    await tx.query('DELETE FROM rw_quiz_rounds WHERE customer_id = $1', [customer.id]);
     await tx.query(
       `UPDATE rw_customers SET phone = NULL, name = NULL, referral_code = NULL, birth_day = NULL, birth_month = NULL,
-                              birthday_set_at = NULL, profession = NULL, deleted_at = $2
+                              birthday_set_at = NULL, profession = NULL, study_level = NULL, study_group = NULL, deleted_at = $2
         WHERE id = $1`,
       [customer.id, now],
     );

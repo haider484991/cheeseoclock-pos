@@ -81,6 +81,11 @@ const settingsShape = {
    * it needs an 18+ line, and in what words, is still open for the owner.
    */
   spinEnabled: z.boolean(),
+  /**
+   * The daily quiz (docs/QUIZ-SPEC.md, owner request 8 Dec 2026): passing a round earns one more spin that day, up to
+   * `quizSpinsPerDay`. Customers see it only while Spin & Win is on for them (flagsOf). Default OFF.
+   */
+  quizEnabled: z.boolean(),
   /** Phase 2. */
   levelsEnabled: z.boolean(),
   lateApologyEnabled: z.boolean(),
@@ -167,6 +172,17 @@ const settingsShape = {
   birthdayCreditCents: cents,
   /** Shop nights the birthday gift lasts; the birthday is the first. */
   birthdayValidDays: z.int().min(1).max(31),
+
+  /** The daily quiz (docs/QUIZ-SPEC.md). Questions in one round. */
+  quizQuestionsPerRound: z.int().min(3).max(10),
+  /** Right answers a round needs to pass (at most `quizQuestionsPerRound`). */
+  quizPassCorrect: z.int().min(1).max(10),
+  /** Seconds to answer one question; the server counts a later answer as timed out. */
+  quizSecondsPerQuestion: z.int().min(10).max(90),
+  /** Rounds a customer may start in one spin day, passed or not. */
+  quizRoundsPerDay: z.int().min(1).max(10),
+  /** Extra spins the quiz can earn in one spin day (each passed round earns one, up to this). 0: the quiz earns none. */
+  quizSpinsPerDay: z.int().min(0).max(5),
 };
 
 const SettingsObjectSchema = z.strictObject(settingsShape);
@@ -181,6 +197,9 @@ export const RewardSettingsSchema = SettingsObjectSchema.superRefine((s, ctx) =>
   if (budget > 10_000) ctx.addIssue({ code: 'custom', path: ['budgetBps'], message: 'Budget adds up to more than 100%' });
   if (s.expiryReminderDays.some((d) => d >= s.earnedExpiryDays)) {
     ctx.addIssue({ code: 'custom', path: ['expiryReminderDays'], message: 'A reminder must come before the expiry' });
+  }
+  if (s.quizPassCorrect > s.quizQuestionsPerRound) {
+    ctx.addIssue({ code: 'custom', path: ['quizPassCorrect'], message: 'A round cannot need more right answers than it has questions' });
   }
   if (s.marginFloorBps + s.defaultFoodCostBps > 10_000) {
     ctx.addIssue({ code: 'custom', path: ['defaultFoodCostBps'], message: 'Food cost plus margin floor is over 100%' });
@@ -206,6 +225,8 @@ export const DEFAULT_SETTINGS: RewardSettings = {
   welcomeEnabled: true,
   referEnabled: true,
   spinEnabled: false,
+  // The daily quiz starts OFF: the owner switches it on after approving its words and numbers (docs/QUIZ-SPEC.md).
+  quizEnabled: false,
   levelsEnabled: false,
   lateApologyEnabled: false,
   // Off here too, like the sorry credit: the owner switches it on once the checklist is done; tests turn it on.
@@ -281,6 +302,13 @@ export const DEFAULT_SETTINGS: RewardSettings = {
   birthdayCreditCents: 20_000,
   // OWNER-CHECK: 7 shop nights from the birthday (2026-12-08).
   birthdayValidDays: 7,
+
+  // OWNER-CHECK: 5 questions, 4 right to pass, 30 seconds each, 3 tries a day, up to 2 extra spins a day (2026-12-08).
+  quizQuestionsPerRound: 5,
+  quizPassCorrect: 4,
+  quizSecondsPerQuestion: 30,
+  quizRoundsPerDay: 3,
+  quizSpinsPerDay: 2,
 };
 
 /** Every on/off switch in the settings. Each one is OFF in SAFE_FALLBACK_SETTINGS and in the migration's seed row. */
@@ -290,6 +318,7 @@ export const REWARD_SWITCHES = [
   'welcomeEnabled',
   'referEnabled',
   'spinEnabled',
+  'quizEnabled',
   'levelsEnabled',
   'lateApologyEnabled',
   'birthdayEnabled',
@@ -311,6 +340,7 @@ export const SAFE_FALLBACK_SETTINGS: RewardSettings = {
   welcomeEnabled: false,
   referEnabled: false,
   spinEnabled: false,
+  quizEnabled: false,
   levelsEnabled: false,
   lateApologyEnabled: false,
   birthdayEnabled: false,

@@ -12,8 +12,9 @@ import { appConfig } from './config';
 import { menu } from './menu';
 import { order } from './order-view';
 import { ownerAct, ownerPatchSettings, ownerQueue, ownerSummary } from './owner';
+import { quizAnswer, quizNext, quizStart, quizToday } from './quiz';
 import { referral, referralClaim } from './referral';
-import { spin, spinToday } from './spin';
+import { spin, spinExtra, spinToday } from './spin';
 import { walletHistory } from './wallet';
 
 export type Handler<N extends EndpointName> = (ctx: HandlerContext, input: EndpointInput) => Promise<EndpointResponse<N>>;
@@ -40,6 +41,11 @@ export const HANDLERS: { [N in EndpointName]: Handler<N> } = {
   referralClaim,
   spinToday,
   spin,
+  spinExtra,
+  quizToday,
+  quizStart,
+  quizAnswer,
+  quizNext,
   ownerSummary,
   ownerPatchSettings,
   ownerQueue,

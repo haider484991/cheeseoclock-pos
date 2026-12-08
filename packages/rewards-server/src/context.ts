@@ -1,6 +1,7 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import type { ServerConfig } from './config';
 import type { Db } from './db';
+import type { QuizBank } from './quiz/engine';
 import type { ShopPolicy } from './shop-policy';
 import type { SmsProvider } from './sms';
 
@@ -56,6 +57,8 @@ export interface HandlerContext {
   sms: SmsProvider;
   /** Spin draws; a number in [0, 1). Defaults to crypto randomness. */
   random?: () => number;
+  /** The daily quiz's questions. Defaults to rw_quiz_questions (repo/quiz-bank.ts); tests pass a small one. */
+  quizBank?: QuizBank;
   /**
    * Set only by the website's dashboard, after it checked the owner role (D8): owner endpoints then act as this
    * dashboard login. Only the `dashboard` kind is honoured here; an app owner is always proven by its session.

@@ -24,8 +24,11 @@ export async function loadSettingsRow(db: Db, branchId: string): Promise<StoredS
   const row = rows[0];
   const stored = row ? json(row.settings) : null;
   if (!row || stored === null || typeof stored !== 'object') return { settings: SAFE_FALLBACK_SETTINGS, actor: null, updatedAt: null };
+  // Only the keys this code knows: a row saved by newer code (a setting added later, then a rollback) still reads,
+  // instead of failing the strict schema and taking every rewards endpoint down (12-08 review).
+  const known = Object.fromEntries(Object.entries(stored).filter(([k]) => Object.hasOwn(SAFE_FALLBACK_SETTINGS, k)));
   return {
-    settings: RewardSettingsSchema.parse({ ...SAFE_FALLBACK_SETTINGS, ...stored }),
+    settings: RewardSettingsSchema.parse({ ...SAFE_FALLBACK_SETTINGS, ...known }),
     actor: text(row.actor),
     updatedAt: date(row.updated_at),
   };

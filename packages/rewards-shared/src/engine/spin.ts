@@ -70,6 +70,9 @@ function pick(odds: readonly SliceOdds[], r: number): SpinSlice {
  * One daily spin. Once per spin day (13:00 to 01:00). A prize only comes out of the current drop's pool, so a day
  * never pays more than its pool. No prize worth `spinBigPrizeCents`+ twice within the cooldown. Tonight's prizes end
  * at 01:00. `rng` returns a number in [0, 1).
+ *
+ * `countsStreak` false (an extra spin the daily quiz earned, docs/QUIZ-SPEC.md Q4): the same wheel, odds and pool, but
+ * a streak landing is just no prize: the streak count stays and no streak reward is paid. Default true (the daily spin).
  */
 export function drawSpin(args: {
   pool: SpinPoolState;
@@ -79,6 +82,7 @@ export function drawSpin(args: {
   now: Date;
   settings: RewardSettings;
   rng: () => number;
+  countsStreak?: boolean;
 }): SpinDraw {
   const { settings, now } = args;
   if (!settings.rewardsEnabled) return { ok: false, reason: 'rewards_off' };
@@ -110,7 +114,7 @@ export function drawSpin(args: {
 
   let streak = args.streak;
   let streakReward: SpinPrize | null = null;
-  if (landed === 'streak') {
+  if (landed === 'streak' && args.countsStreak !== false) {
     streak += 1;
     if (streak >= settings.spinStreakTarget) {
       streak = 0;

@@ -12,7 +12,8 @@ import { MenuResponseSchema } from './contract/menu';
 import * as orders from './contract/orders';
 import * as owner from './contract/owner';
 import * as referral from './contract/referral';
-import { SpinResponseSchema, SpinTodayResponseSchema } from './contract/spin';
+import * as quiz from './contract/quiz';
+import { SpinExtraResponseSchema, SpinResponseSchema, SpinTodayResponseSchema } from './contract/spin';
 import { WalletHistoryResponseSchema } from './contract/wallet';
 
 export * from './contract/common';
@@ -25,6 +26,7 @@ export * from './contract/orders';
 export * from './contract/wallet';
 export * from './contract/referral';
 export * from './contract/spin';
+export * from './contract/quiz';
 export * from './contract/owner';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -63,6 +65,11 @@ export const ENDPOINTS = {
   referralClaim: { method: 'POST', path: 'referral/claim', auth: 'customer', idempotent: false, body: referral.ClaimReferralRequestSchema, response: referral.ClaimReferralResponseSchema },
   spinToday: { method: 'GET', path: 'spin/today', auth: 'customer', idempotent: false, body: null, response: SpinTodayResponseSchema },
   spin: { method: 'POST', path: 'spin', auth: 'customer', idempotent: true, body: null, response: SpinResponseSchema },
+  spinExtra: { method: 'POST', path: 'spin/extra', auth: 'customer', idempotent: true, body: null, response: SpinExtraResponseSchema },
+  quizToday: { method: 'GET', path: 'quiz/today', auth: 'customer', idempotent: false, body: null, response: quiz.QuizTodayResponseSchema },
+  quizStart: { method: 'POST', path: 'quiz/rounds', auth: 'customer', idempotent: true, body: quiz.StartQuizRequestSchema, response: quiz.StartQuizResponseSchema },
+  quizAnswer: { method: 'POST', path: 'quiz/rounds/:id/answer', auth: 'customer', idempotent: false, body: quiz.QuizAnswerRequestSchema, response: quiz.QuizAnswerResponseSchema },
+  quizNext: { method: 'POST', path: 'quiz/rounds/:id/next', auth: 'customer', idempotent: false, body: null, response: quiz.QuizNextResponseSchema },
   ownerSummary: { method: 'GET', path: 'owner/summary', auth: 'owner', idempotent: false, body: null, response: owner.OwnerSummaryResponseSchema },
   ownerPatchSettings: { method: 'PATCH', path: 'owner/settings', auth: 'owner', idempotent: false, body: SettingsPatchSchema, response: owner.OwnerSettingsResponseSchema },
   ownerQueue: { method: 'GET', path: 'owner/queue', auth: 'owner', idempotent: false, body: null, response: owner.OwnerQueueResponseSchema },

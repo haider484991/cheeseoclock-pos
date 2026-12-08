@@ -11,6 +11,7 @@
  */
 export { serverConfig, DEFAULT_CONFIG, LIMITS, SIGN_IN, type ServerConfig } from './config';
 export type { DashboardOwner, EndpointInput, HandlerContext, OwnerActor, RequestAuth, SafeError, ServerLogEvent } from './context';
+export type { QuizBank } from './quiz/engine';
 export { pgliteDb, postgresJsDb, type Db, type PostgresJsLike, type Row } from './db';
 export { HandlerError, safeError, toErrorResponse, UNAVAILABLE_MESSAGE } from './errors';
 export { REQUIRED_SCHEMA_VERSION, schemaReady, schemaVersion } from './schema';

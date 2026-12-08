@@ -1,5 +1,5 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import { LEVELS, PROFESSIONS, type Birthday, type Level, type Profession } from '@cheeseoclock/rewards-shared';
+import { groupBelongsTo, LEVELS, PROFESSIONS, STUDY_LEVELS, type Birthday, type Level, type Profession, type StudyTrack } from '@cheeseoclock/rewards-shared';
 
 import { keyedHash, randomDigits } from '../crypto';
 import { date, dateOrNull, int, text, textOrNull, type Db, type Row } from '../db';
@@ -23,10 +23,12 @@ export interface Customer {
   birthdaySetAt: Date | null;
   /** "What do you do?", only ever counted on the owner's dashboard. */
   profession: Profession | null;
+  /** "What do you study?" (students only, migration 0005): picks the daily quiz's subjects. */
+  study: StudyTrack | null;
 }
 
 const COLUMNS = `id, phone, phone_hash, name, level, level_checked_on::text AS level_checked_on, is_staff, referral_code,
-  created_at, deleted_at, birth_day, birth_month, birthday_set_at, profession`;
+  created_at, deleted_at, birth_day, birth_month, birthday_set_at, profession, study_level, study_group`;
 
 function levelOf(value: unknown): Level {
   const found = LEVELS.find((l) => l === value);
@@ -50,6 +52,19 @@ function professionOf(value: unknown): Profession | null {
   return found;
 }
 
+/**
+ * The study track (migration 0005; requireSession in sessions.ts selects these columns too). The table's CHECK keeps
+ * level and group both set or both null, the group one of its level's.
+ */
+function studyOf(row: Row): StudyTrack | null {
+  const level = STUDY_LEVELS.find((l) => l === row.study_level);
+  const group = textOrNull(row.study_group);
+  if (level === undefined || group === null) return null;
+  // A group this code does not know (added later, then a rollback): no track, never a failed sign-in.
+  if (!groupBelongsTo(level, group)) return null;
+  return { level, group };
+}
+
 export function customerOf(row: Row): Customer {
   return {
     id: text(row.id),
@@ -65,6 +80,7 @@ export function customerOf(row: Row): Customer {
     birthday: birthdayOf(row),
     birthdaySetAt: dateOrNull(row.birthday_set_at),
     profession: professionOf(row.profession),
+    study: studyOf(row),
   };
 }
 
@@ -98,11 +114,15 @@ export async function customerByCode(db: Db, code: string): Promise<Customer | n
   return rows[0] ? customerOf(rows[0]) : null;
 }
 
-/** What PATCH me changes: a field left out stays as it is; null removes the birthday (and its save time) or the work. */
+/**
+ * What PATCH me changes: a field left out stays as it is; null removes the birthday (and its save time), the work or
+ * the study track.
+ */
 export interface ProfileChanges {
   name?: string;
   birthday?: (Birthday & { setAt: Date }) | null;
   profession?: Profession | null;
+  study?: StudyTrack | null;
 }
 
 /** Writes the changes in one UPDATE and returns the row; null when there is nothing to change. */
@@ -120,6 +140,10 @@ export async function updateProfileFields(db: Db, id: string, changes: ProfileCh
     set('birthday_set_at', changes.birthday?.setAt ?? null);
   }
   if (changes.profession !== undefined) set('profession', changes.profession);
+  if (changes.study !== undefined) {
+    set('study_level', changes.study?.level ?? null);
+    set('study_group', changes.study?.group ?? null);
+  }
   if (sets.length === 0) return null;
   const rows = await db.query(`UPDATE rw_customers SET ${sets.join(', ')} WHERE id = $1 RETURNING ${COLUMNS}`, values);
   return rows[0] ? customerOf(rows[0]) : null;

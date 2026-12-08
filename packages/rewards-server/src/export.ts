@@ -19,6 +19,10 @@ export const EXPORT_TABLES = [
   { table: 'rw_ledger', orderBy: '(lot_id IS NOT NULL), created_at, amount_cents DESC, id' },
   { table: 'rw_referrals', orderBy: 'claimed_at, id' },
   { table: 'rw_spin_pools', orderBy: 'day, branch_id, drop_name' },
+  // 0005: the quiz's questions (a round keeps their ids; the backup is private, unlike the website's repo), then the
+  // rounds, before rw_spins, whose quiz_round_id points at a round.
+  { table: 'rw_quiz_questions', orderBy: 'id' },
+  { table: 'rw_quiz_rounds', orderBy: 'created_at, id' },
   { table: 'rw_spins', orderBy: 'created_at, id' },
   { table: 'rw_settings', orderBy: 'branch_id' },
   { table: 'rw_settings_history', orderBy: 'created_at, id' },

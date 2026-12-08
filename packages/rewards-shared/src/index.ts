@@ -10,4 +10,5 @@ export * from './engine';
 export * from './history';
 export * from './track';
 export * from './photos';
+export * from './quiz';
 export * from './contract';

@@ -68,7 +68,7 @@ describe('the privacy policy covers the app (#app)', () => {
   it('says what the app keeps and why, the WhatsApp sign-in, where it is kept, and how to delete it', async () => {
     const html = await renderServer(React.createElement(privacy.default));
     const seen = text(html);
-    expect(seen).toContain('Last updated 8 December 2026');
+    expect(seen).toContain('Last updated 9 December 2026');
     expect(html).toContain('id="app"');
     for (const words of [
       'This part is about our Android app.',
