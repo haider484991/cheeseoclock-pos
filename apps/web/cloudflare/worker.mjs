@@ -24,6 +24,16 @@ globalThis[Symbol.for('site.request-scope')] = scope;
  * max-age of its own, "public, max-age=0, must-revalidate". No CDN keeps a Worker's answers, and a browser given a kept
  * page's "s-maxage=…, stale-while-revalidate=2592000" (or /api/store-status's) may show its own old copy meanwhile.
  */
+/**
+ * Hyperdrive's address becomes the website's DATABASE_URL, marked as Hyperdrive's: lib/db.ts talks plain TCP to it (no
+ * TLS) by that mark, not by its host name, which Cloudflare changed (….hyperdrive.local, then ….workers.alt, 8 Dec 2026).
+ */
+function useHyperdrive(env) {
+  if (!env.HYPERDRIVE) return;
+  process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
+  process.env.DATABASE_VIA_HYPERDRIVE = '1';
+}
+
 function forBrowser(cacheControl) {
   const kept = cacheControl.split(',').map((d) => d.trim()).filter((d) => d && !/^(s-maxage|stale-while-revalidate)\b/i.test(d));
   return kept.some((d) => /^max-age\b/i.test(d)) ? kept.join(', ') : 'public, max-age=0, must-revalidate';
@@ -35,7 +45,7 @@ export default {
     if (REDIRECTED_HOSTS.has(url.hostname) && (url.hostname !== SITE_HOST || url.protocol === 'http:')) {
       return new Response(null, { status: 308, headers: { location: `https://${SITE_HOST}${url.pathname}${url.search}` } });
     }
-    if (env.HYPERDRIVE) process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
+    useHyperdrive(env);
     if (env.TILL_BACKUPS) globalThis[Symbol.for('site.backups-bucket')] = env.TILL_BACKUPS;
     const store = { pools: new Map(), vercel: { waitUntil: (promise) => ctx.waitUntil(promise) } };
     const response = await scope.run(store, () => handler.fetch(request, env, ctx));
@@ -57,7 +67,7 @@ export default {
    */
   async scheduled(controller, env, ctx) {
     try {
-      if (env.HYPERDRIVE) process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
+      useHyperdrive(env);
       if (env.TILL_BACKUPS) globalThis[Symbol.for('site.backups-bucket')] = env.TILL_BACKUPS;
       const store = { pools: new Map(), vercel: { waitUntil: (promise) => ctx.waitUntil(promise) }, cron: true };
       const request = new Request(`https://${SITE_HOST}/api/app/internal/nightly`, { method: 'POST' });

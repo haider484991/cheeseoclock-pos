@@ -172,10 +172,18 @@ function postgresClient(
     idle_timeout: shape.idleTimeout,
     connect_timeout: 10,
     ...(onclose ? { onclose: () => onclose() } : {}),
-    // On Workers the database is reached through Cloudflare's Hyperdrive (….hyperdrive.local, inside Cloudflare):
-    // plain TCP to it, and Hyperdrive encrypts on to Supabase, whose certificate (Supabase's own root CA) a
-    // Worker's TLS will not accept.
-    ssl: host === 'localhost' || host === '127.0.0.1' || host.endsWith('.hyperdrive.local') ? false : 'require',
+    // On Workers the database is reached through Cloudflare's Hyperdrive (inside Cloudflare): plain TCP to it, and
+    // Hyperdrive encrypts on to Supabase, whose certificate (Supabase's own root CA) a Worker's TLS will not accept.
+    // cloudflare/worker.mjs marks Hyperdrive's address (DATABASE_VIA_HYPERDRIVE) because its host name is Cloudflare's
+    // to change: ….hyperdrive.local before, ….workers.alt for a version uploaded on 8 Dec 2026, where TLS to it never
+    // connected (every query CONNECT_TIMEOUT). The old name still counts for a Worker built before the mark.
+    ssl:
+      process.env['DATABASE_VIA_HYPERDRIVE'] === '1' ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.hyperdrive.local')
+        ? false
+        : 'require',
     // postgres.js encodes a value by the type Postgres expects: JSON text
     // would be JSON-encoded again (the website sends ${JSON.stringify(x)}::jsonb
     // everywhere), 'false' would become 't'. Parsing stays postgres.js's own,

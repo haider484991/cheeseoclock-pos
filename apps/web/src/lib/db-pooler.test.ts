@@ -79,4 +79,18 @@ describe('the TCP client on Cloudflare Workers', () => {
     await inRequest({ pools: new Map() }, () => sql()`SELECT 1`);
     expect(made.at(-1)!.options).toMatchObject({ ssl: 'require' });
   });
+
+  it("talks plain TCP to Hyperdrive under any host name it gives, by the Worker's mark (….workers.alt, 8 Dec 2026)", async () => {
+    vi.stubEnv('DEV_NEON_ENDPOINT', '');
+    const { sql } = await import('./db');
+    // The name a version uploaded on 8 Dec 2026 got: TLS to it never connected (every query CONNECT_TIMEOUT).
+    vi.stubEnv('DATABASE_URL', 'postgresql://cheeseoclock@0a09557bbbeb5627.workers.alt:5432/postgres');
+    vi.stubEnv('DATABASE_VIA_HYPERDRIVE', '1');
+    await inRequest({ pools: new Map() }, () => sql()`SELECT 1`);
+    expect(made.at(-1)!.options).toMatchObject({ ssl: false });
+    // Without the mark (not Hyperdrive's address) TLS stays on.
+    vi.stubEnv('DATABASE_VIA_HYPERDRIVE', '');
+    await inRequest({ pools: new Map() }, () => sql()`SELECT 1`);
+    expect(made.at(-1)!.options).toMatchObject({ ssl: 'require' });
+  });
 });
