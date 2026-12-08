@@ -36,22 +36,20 @@ export async function loadQuizBank(db: Db): Promise<QuizBank> {
 /** How long one Worker keeps the questions it read: a bank update shows everywhere within this. */
 export const QUIZ_BANK_CACHE_MS = 10 * 60_000;
 
-let cached: { at: number; bank: Promise<QuizBank> } | null = null;
+let cached: { at: number; bank: QuizBank } | null = null;
 
 /**
  * The bank for a request: read once per Worker and kept for QUIZ_BANK_CACHE_MS (about 1,000 rows; the quiz is a few
- * calls per customer a day). A failed read is not kept, so the next request tries again.
+ * calls per customer a day). Only a finished read is kept, never a pending one: on Cloudflare a read belongs to the
+ * request that started it, and a customer who drops that request cancels it, so a second request waiting on it would
+ * hang (and every request after it, the pending read never ending). Two requests at once each read; that is cheap.
+ * A failed read is not kept, and neither is an empty table (the questions not loaded yet), so the next request reads.
  */
-export function quizBankFromDb(db: Db, now: Date): Promise<QuizBank> {
-  if (cached === null || now.getTime() - cached.at >= QUIZ_BANK_CACHE_MS || now.getTime() < cached.at) {
-    const bank = loadQuizBank(db);
-    const entry = { at: now.getTime(), bank };
-    cached = entry;
-    bank.catch(() => {
-      if (cached === entry) cached = null;
-    });
-  }
-  return cached.bank;
+export async function quizBankFromDb(db: Db, now: Date): Promise<QuizBank> {
+  if (cached !== null && now.getTime() - cached.at < QUIZ_BANK_CACHE_MS && now.getTime() >= cached.at) return cached.bank;
+  const bank = await loadQuizBank(db);
+  if (Object.keys(bank).length > 0) cached = { at: now.getTime(), bank };
+  return bank;
 }
 
 /** Tests: forget the kept bank (each test has its own database). */
