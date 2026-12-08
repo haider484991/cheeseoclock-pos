@@ -143,6 +143,32 @@ migration → Worker deploy → the app build on Play → the owner approves the
 (checklist: `docs/LAUNCH-DECISIONS.md` D13 in the rewards app repo). The nightly cron (`0 21 * * *`) pays the gifts;
 the Settings page says when it last ran. `0003_profile.down.sql` refuses once any birthday gift exists.
 
+**What Delete account keeps** (`packages/rewards-server/migrations/0004_deleted_welcome_devices.sql`: one new, empty
+table `rw_deleted_welcome_devices`, the keyed hash of each app install a welcome was paid for on an account since
+deleted, with the Karachi day; schema version 4; owner decision 8 Dec 2026, D10 in the rewards app repo). The file
+reaches this repo the way 0003 did: the rewards app repo's `scripts/sync-to-site.mjs` copies its whole
+`server/migrations` folder to `packages/rewards-server/migrations`, so no hand-made copy is needed here (until that sync,
+this repo has no 0004 and its code still needs only version 3). Same rules as 0003: only with the user's OK, outside
+shop hours (1 PM to 1 AM PKT is open), as cheeseoclock_web through `apps/web/scripts/run-sql-file.mjs` (it must say
+`connected as cheeseoclock_web`), test copy first:
+
+```bash
+node packages/rewards-server/migrations/for-schema.mjs packages/rewards-server/migrations/0004_deleted_welcome_devices.sql --role cheeseoclock_cftest --schema cftest > welcome-devices-cftest.sql
+node apps/web/scripts/run-sql-file.mjs --db-url-file <file with the test copy's address> welcome-devices-cftest.sql
+# then, live:
+node apps/web/scripts/run-sql-file.mjs --db-url-file <file with the live address> packages/rewards-server/migrations/0004_deleted_welcome_devices.sql
+```
+
+It stops, keeping nothing, unless 0003 has run in that schema (`rw_schema_version` has 3) and unless it runs as the
+schema's owner role. **Run it before the Worker deploy** that carries the synced code: that server needs schema version
+4, so on a database still at 3, until 0004 runs, `/api/app/v1` answers 503, WhatsApp sign-ins fail (the texts reach the
+shop's inbox as before), the till's status hook skips app orders (their cashback and welcome wait for the nightly job
+after the migration), and the dashboard's Rewards section and the nightly job (with its R2 export) refuse. A new, empty
+table: no lock on any table customers use, well under a second. Rollback: none needed (an older Worker never reads the
+table, and version 4 still satisfies code that needs 3). `0004_deleted_welcome_devices.down.sql` forgets the kept
+phones (a second welcome on them becomes possible): only with the user's OK, and only while no Worker that reads the
+table is live.
+
 **Rollback**: the owner's Spend switch is the kill switch (instant). Before rolling the Worker back once spending has
 been on: Spend off, then wait until no `web_orders` row is `new` with `app_credit_cents > 0` (45 minutes at most),
 because the older build sends no `appCreditCents` and the till would bill those orders in full. Never drop
@@ -174,8 +200,8 @@ or cron.
 **Order** (each step only with the user's OK):
 
 1. **The Worker first, with the offer off.** Deploy this Worker (Build and deploy, above) with `launchOfferEnabled`
-   still off, its default. Run migration 0003 first if it is still pending (Profile and birthday gift, above), outside
-   1 PM to 1 AM. Check: `GET /api/menu` and `/menu` list no "App Launch Deals".
+   still off, its default. Run migration 0003 first if it is still pending (Profile and birthday gift, above), and 0004
+   once it is synced (What Delete account keeps, above), outside 1 PM to 1 AM. Check: `GET /api/menu` and `/menu` list no "App Launch Deals".
    ⚠ **Never import the till items before this Worker is live.** The till publishes its menu right after any import,
    and an older Worker would list both items on the website, the feeds and the WhatsApp bot, and sell them at Rs 350
    and Rs 450 to anyone. The till's "off the website" setting is no way around it: an item that is off is not

@@ -4,6 +4,7 @@ import { lotStates } from '@cheeseoclock/rewards-shared';
 import type { Db } from '../db';
 import { lockCustomerRow } from '../repo/customers';
 import { appendLedger, loadLedger } from '../repo/ledger';
+import { keepWelcomeDevices } from './welcome';
 
 /**
  * Deletes a customer's personal data (Apple and Google Play account deletion; launch decision D10, map S13). One
@@ -13,9 +14,15 @@ import { appendLedger, loadLedger } from '../repo/ledger';
  * - saved addresses and devices are removed; app orders lose their device hash and address key;
  * - the phone, name and invite code go (the code also from the invites it made: it is built from the name), and the
  *   birthday (with its save time) and work answer;
- * - the phone's salted hash stays, so a new account on the same number never gets a second welcome.
+ * - the phone's keyed hash stays on the row, so a new account on the same number never gets a second welcome (nor a
+ *   second birthday gift within 365 days); the row still links to the account's app orders, and they to the shop's
+ *   order rows below (with the number in the clear), so this hash is not anonymous;
+ * - first, the keyed hash of each device a welcome was paid for, with the day it was paid, is copied to
+ *   rw_deleted_welcome_devices, which has no customer or order column (keepWelcomeDevices; owner decision 8 Dec 2026),
+ *   so another number on that phone meets the earlier welcome too. The address's hash is not kept.
  * The shop's own order rows (web_orders: name, phone, address of app orders) stay for its sales and tax records; the
- * privacy page says so. Returns false when there is no such customer or the account is already deleted.
+ * privacy page says so, and that the two scrambled codes stay while the rewards run. Returns false when there is no
+ * such customer or the account is already deleted.
  */
 export async function deleteCustomerData(db: Db, customerId: string, now: Date): Promise<boolean> {
   return db.tx(async (tx) => {
@@ -45,6 +52,7 @@ export async function deleteCustomerData(db: Db, customerId: string, now: Date):
       [customer.phone, customer.id],
     );
     await tx.query('DELETE FROM rw_sessions WHERE customer_id = $1', [customer.id]);
+    await keepWelcomeDevices(tx, customer.id);
     await tx.query('UPDATE rw_app_orders SET device_hash = NULL, address_key = NULL WHERE customer_id = $1', [customer.id]);
     await tx.query('DELETE FROM rw_addresses WHERE customer_id = $1', [customer.id]);
     await tx.query('DELETE FROM rw_devices WHERE customer_id = $1', [customer.id]);

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import type { PublishedMenu } from '@cheeseoclock/shared-types';
 
@@ -14,18 +14,24 @@ export const REWARDS_MIGRATION = () =>
 /** Phase 2 (APP CREDIT): web_orders.app_credit_cents and store_status.app_credit, schema version 2. */
 export const APP_CREDIT_MIGRATION = () =>
   readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0002_app_credit.sql', import.meta.url), 'utf8');
-/** About you and the birthday gift: rw_customers' birthday and work columns, schema version 3 (what the code needs). */
+/** About you and the birthday gift: rw_customers' birthday and work columns, schema version 3. */
 export const PROFILE_MIGRATION = () =>
   readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0003_profile.sql', import.meta.url), 'utf8');
+
+const MIGRATIONS = new URL('../../../../../../packages/rewards-server/migrations/', import.meta.url);
+/**
+ * Every rewards up-migration the synced package has, in order: 0001_rewards, 0002_app_credit, 0003_profile, and any
+ * later one a sync brings (0004_deleted_welcome_devices: the code needs version 4 once it is synced), so the test
+ * database is always at the version the synced server code needs. "NNNN_name.sql" only: the .down.sql files never match.
+ */
+export const REWARDS_UP_MIGRATIONS = (): string[] => readdirSync(MIGRATIONS).filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f)).sort();
 
 export async function siteDb(options: { rewards: boolean }): Promise<PGlite> {
   const pg = new PGlite();
   await pg.exec(`CREATE ROLE cheeseoclock_web NOLOGIN; GRANT USAGE, CREATE ON SCHEMA public TO cheeseoclock_web;`);
   await pg.exec(`SET ROLE cheeseoclock_web; ${SITE_SCHEMA()}; RESET ROLE;`);
   if (options.rewards) {
-    await pg.exec(REWARDS_MIGRATION());
-    await pg.exec(APP_CREDIT_MIGRATION());
-    await pg.exec(PROFILE_MIGRATION());
+    for (const file of REWARDS_UP_MIGRATIONS()) await pg.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   }
   return pg;
 }

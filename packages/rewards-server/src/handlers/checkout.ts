@@ -24,7 +24,7 @@ import { LIMITS } from '../config';
 import type { EndpointInput, HandlerContext } from '../context';
 import { sha256Hex, uuidV7 } from '../crypto';
 import { int, type Db } from '../db';
-import { fail } from '../errors';
+import { fail, HandlerError, UNAVAILABLE_MESSAGE } from '../errors';
 import { choiceProblem, MAX_QTY_PER_ITEM, type AppMenuItem, type CartSummaryItem } from '../menu/app-menu';
 import { cleanSocial, composeAppNotes } from '../menu/shop-rules';
 import { addressById, type StoredAddress } from '../repo/addresses';
@@ -162,10 +162,18 @@ function checkPriced(cart: readonly CartItem[], priced: ShopPricedCart): void {
 /**
  * Prices a cart for a customer: the shop prices it exactly as its website would (ShopPolicy.priceCart), then the
  * rules engine adds Cheese Cash on top. Server side only; the app's prices are never trusted. `deviceHash`: the
- * session's device (the launch offer is one per device).
+ * session's device (the launch offer is one per device). `shopRead`: the shop's state already read (placeOrder reads
+ * it before its transaction); a failed read is thrown here, where it would have been read.
  */
-async function checkout(ctx: HandlerContext, db: Db, customer: Customer, deviceHash: string | null, body: QuoteRequest): Promise<Checkout> {
-  const shop = await shopNow(ctx);
+async function checkout(
+  ctx: HandlerContext,
+  db: Db,
+  customer: Customer,
+  deviceHash: string | null,
+  body: QuoteRequest,
+  shopRead?: Promise<ShopNow>,
+): Promise<Checkout> {
+  const shop = await (shopRead ?? shopNow(ctx));
   const settings = spendSettings(earningSettings(await loadSettings(db, ctx.config.branchId), customer), shop.status);
   if (!shop.status.accepting) fail('shop_closed', CLOSED);
   let address: StoredAddress | null = null;
@@ -318,6 +326,22 @@ function requestHash(body: PlaceOrderRequest): Promise<string> {
 }
 
 /**
+ * How long POST orders waits for the shop's reads before its transaction opens. They come through the site's request
+ * pool, where postgres.js reconnects for ever when a connection fails during startup: inside the transaction they were
+ * bounded by its deadline, out here by this. Past it the read fails as 503 'unavailable', where checkout reads it.
+ */
+export const SHOP_READ_MS = 10_000;
+
+/** shopNow, or HandlerError 'unavailable' once it has taken SHOP_READ_MS (the read itself is left unawaited). */
+function shopNowWithin(ctx: HandlerContext): Promise<ShopNow> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new HandlerError('unavailable', UNAVAILABLE_MESSAGE)), SHOP_READ_MS);
+  });
+  return Promise.race([shopNow(ctx), late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * POST orders (Idempotency-Key header). One transaction: the customer's row is locked first, so two orders can never
  * spend the same Cheese Cash; the order goes into the shop's web_orders exactly as its website's orders route writes
  * one (the shop's own pricing: subtotal with the zone's delivery-charge line, its offer, its tax, its total, its
@@ -334,6 +358,13 @@ export async function placeOrder(ctx: HandlerContext, input: EndpointInput): Pro
   const body = parseInput(PlaceOrderRequestSchema, input.body);
   const hash = await requestHash(body);
   const { now, config } = ctx;
+  // The shop's side (its stored menu and the till's heartbeat, which the site reads through its request pool: another
+  // connection) is read BEFORE the transaction opens, so nothing inside it waits on anything but its own statements
+  // while it holds its connection and the customer's row lock (the TEST Worker, 7 Dec 2026: TX_DEADLINE on cold
+  // isolates). A failed read is thrown inside, where checkout reads it: a retry of a placed order still gets its order.
+  // A read that hangs fails at SHOP_READ_MS, as it did at the transaction's deadline when it was read inside.
+  const shopRead = shopNowWithin(ctx);
+  await shopRead.catch(() => undefined);
   const orderId = await ctx.db.tx(async (db) => {
     const customer = await lockCustomer(db, session.customer.id);
     const phone = session.customer.phone;
@@ -344,7 +375,7 @@ export async function placeOrder(ctx: HandlerContext, input: EndpointInput): Pro
     }
     await refuseFlood(db, phone, now);
 
-    const c = await checkout(ctx, db, customer, session.deviceHash, body);
+    const c = await checkout(ctx, db, customer, session.deviceHash, body, shopRead);
     const q = c.quote;
     const social = cleanSocial(body.socialHandle);
     if (c.socialRequired && social === null) {

@@ -68,7 +68,7 @@ describe('the privacy policy covers the app (#app)', () => {
   it('says what the app keeps and why, the WhatsApp sign-in, where it is kept, and how to delete it', async () => {
     const html = await renderServer(React.createElement(privacy.default));
     const seen = text(html);
-    expect(seen).toContain('Last updated 6 December 2026');
+    expect(seen).toContain('Last updated 8 December 2026');
     expect(html).toContain('id="app"');
     for (const words of [
       'This part is about our Android app.',
@@ -81,10 +81,15 @@ describe('the privacy policy covers the app (#app)', () => {
       'no ads, has no analytics or tracking, and never asks where you are',
       'Account, then Delete account',
       'for the shop’s sales and tax records',
-      'a scrambled copy of your number',
+      // What Delete account keeps (owner decision, 8 Dec 2026): the keyed hashes the welcome check reads.
+      'scrambled codes of your phone number and of the app on your phone, so the welcome gift can’t be claimed twice',
+      'We use these codes only for the rules of our app rewards.',
+      'We keep them while our app rewards run.',
     ]) {
       expect(seen, words).toContain(words);
     }
+    // Never again: the number's code stays on the deleted account's row, which still links to the kept order records.
+    expect(seen).not.toContain('turned back into your number');
     expect(hrefs(html)).toContain('/delete-account');
     // The operator named at the top is unchanged.
     expect(seen).toContain('Saaz Global');
@@ -114,9 +119,15 @@ describe('/delete-account (Google Play’s account deletion page)', () => {
       CALL_ONLY_LINE.display,
       'What is deleted',
       'What we keep',
+      // A phone's scrambled code can stay, so "the phones you signed in on" are deleted with that exception.
+      'Your sign-ins and sign-in codes, and the phones you signed in on (except the scrambled code we keep, below). You are signed out everywhere.',
+      'Scrambled codes of your phone number and of the app on your phone, so the welcome gift can’t be claimed twice',
+      'We use these codes only for the rules of our app rewards.',
+      'We keep them while our app rewards run.',
     ]) {
       expect(seen, words).toContain(words);
     }
+    expect(seen).not.toContain('turned back into your number');
     expect(hrefs(html)).toContain('/privacy#app');
     expect(deletion.metadata.alternates?.canonical).toBe('/delete-account');
     expect(deletion.dynamic).toBe('force-static');

@@ -10,6 +10,9 @@ import { getShopFacts, requireStoredFacts } from '@/lib/site-facts';
  * How to delete an account in the shop's Android app (launch decision D10; Google Play's account-deletion page):
  * the in-app steps, a way without the app (the call-only number, or email; no web form), what is deleted and what
  * the shop keeps. Built once like /privacy. In the sitemap.
+ *
+ * 8 Dec 2026 (owner decision, rewards app D10): what is kept names the scrambled codes of the phone number and of the
+ * app on the phone (keyed hashes only), kept so the welcome gift can't be claimed twice, while the app's rewards run.
  */
 export const dynamic = 'force-static';
 
@@ -53,7 +56,13 @@ export default async function DeleteAccountPage() {
           <li>Your saved addresses.</li>
           {/* OWNER-CHECK: new line 2026-12-08 (profile: birthday and work) */}
           <li>Your birthday and your type of work, if you saved them.</li>
-          <li>The phones you signed in on, and your sign-in codes. You are signed out everywhere.</li>
+          {/* OWNER-CHECK: changed 2026-12-08 (owner decision, rewards app D10): a phone's scrambled code can stay (What
+              we keep), so this line no longer says every phone record goes. Was: "The phones you signed in on, and
+              your sign-in codes. You are signed out everywhere." */}
+          <li>
+            Your sign-ins and sign-in codes, and the phones you signed in on (except the scrambled code we keep, below). You
+            are signed out everywhere.
+          </li>
           <li>Any Cheese Cash you had left.</li>
         </ul>
 
@@ -64,10 +73,15 @@ export default async function DeleteAccountPage() {
             as the law needs them.
           </li>
           <li>Your Cheese Cash history, with no number or name on it.</li>
-          {/* OWNER-CHECK: changed 2026-12-08, matches the privacy policy: the one-gift-a-year rule reads the gift's date */}
+          {/* OWNER-CHECK: changed 2026-12-08, matches the privacy policy: the one-gift-a-year rule reads the gift's date.
+              Changed again 2026-12-08 (owner decision): the app on the phone too, so the welcome gift can't be claimed
+              twice. No "can't be turned back into your number": the number's code stays on the deleted account's row,
+              which still links to the order records kept above. The number's code also serves the birthday, invite and
+              Spin & Win limits, hence "the rules of our app rewards". */}
           <li>
-            A scrambled (hashed) copy of your number and the date of any birthday gift, so a welcome gift is only ever given
-            once and a birthday gift at most once a year.
+            Scrambled codes of your phone number and of the app on your phone, so the welcome gift can’t be claimed twice,
+            and the dates of any welcome or birthday gift, so a birthday gift comes at most once a year. We use these codes
+            only for the rules of our app rewards. We keep them while our app rewards run.
           </li>
           <li>Copies in our nightly backups, which are deleted within 30 days.</li>
         </ul>

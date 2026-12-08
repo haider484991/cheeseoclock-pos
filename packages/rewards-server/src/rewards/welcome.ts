@@ -1,7 +1,15 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import { welcomeEarned, welcomeEligibility, welcomeGrant, type RewardSettings, type WelcomeOrder } from '@cheeseoclock/rewards-shared';
+import {
+  dayKey,
+  dayKeyStart,
+  welcomeEarned,
+  welcomeEligibility,
+  welcomeGrant,
+  type RewardSettings,
+  type WelcomeOrder,
+} from '@cheeseoclock/rewards-shared';
 
-import { date, textOrNull, type Db } from '../db';
+import { date, text, textOrNull, type Db } from '../db';
 import type { Customer } from '../repo/customers';
 import { appendLedger } from '../repo/ledger';
 import { firstDeliveredLaunchOrder, firstDeliveredOrder, hasOpenLaunchOrder, launchLineOf, type AppOrder } from '../repo/orders';
@@ -20,7 +28,12 @@ export async function welcomeSettled(db: Db, customerId: string): Promise<boolea
   return rows.length > 0;
 }
 
-/** Welcomes already paid to this phone, device or address (another customer's), oldest first. */
+/**
+ * Welcomes already paid to this phone, device or address (another customer's), oldest first. A deleted account counts
+ * too: its phone by the hash its rw_customers row keeps, its device by rw_deleted_welcome_devices (keepWelcomeDevices;
+ * paid at the start of the Karachi day it was paid, the only time kept). Its address no longer counts (owner, 8 Dec
+ * 2026: only the phone and the device are kept). One query at a time: inside a transaction the connection is shared.
+ */
 export async function welcomesMatching(
   db: Db,
   args: { customerId: string; phoneHash: string; deviceHash: string | null; addressKey: string | null },
@@ -35,12 +48,44 @@ export async function welcomesMatching(
       ORDER BY l.created_at`,
     [args.customerId, args.phoneHash, args.deviceHash, args.addressKey],
   );
-  return rows.map((r) => ({
+  const out = rows.map((r) => ({
     phoneHash: textOrNull(r.phone_hash),
     deviceHash: textOrNull(r.device_hash),
     addressKey: textOrNull(r.address_key),
     paidAt: date(r.created_at),
   }));
+  if (args.deviceHash === null) return out;
+  const deleted = await db.query(
+    `SELECT to_char(paid_on, 'YYYY-MM-DD') AS paid_on FROM rw_deleted_welcome_devices WHERE device_hash = $1 ORDER BY paid_on`,
+    [args.deviceHash],
+  );
+  for (const r of deleted) out.push({ phoneHash: null, deviceHash: args.deviceHash, addressKey: null, paidAt: dayKeyStart(text(r.paid_on)) });
+  return out.sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
+}
+
+/**
+ * For Delete account (deletion.ts), before the account's app orders lose their device hash: the keyed hash of each
+ * device a welcome was paid for on this account, and the Karachi day it was paid, kept in rw_deleted_welcome_devices
+ * with nothing that points back at the customer or the order. welcomesMatching reads it, so a new account on that phone
+ * still meets the earlier welcome (launch item refused, classic welcome held for the owner). Owner decision, 8 Dec 2026.
+ */
+export async function keepWelcomeDevices(db: Db, customerId: string): Promise<number> {
+  const paid = await db.query(
+    `SELECT o.device_hash, l.created_at
+       FROM rw_ledger l
+       JOIN rw_app_orders o ON o.order_id = l.order_id
+      WHERE l.customer_id = $1 AND l.kind = 'grant' AND l.reason = 'welcome' AND o.device_hash IS NOT NULL`,
+    [customerId],
+  );
+  let kept = 0;
+  for (const r of paid) {
+    const written = await db.query(
+      `INSERT INTO rw_deleted_welcome_devices (device_hash, paid_on) VALUES ($1, $2::date) ON CONFLICT DO NOTHING RETURNING 1`,
+      [text(r.device_hash), dayKey(date(r.created_at))],
+    );
+    kept += written.length;
+  }
+  return kept;
 }
 
 /** A delivered app order as the shared welcome rules read it. */

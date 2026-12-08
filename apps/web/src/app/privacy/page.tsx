@@ -18,6 +18,10 @@ import { getShopFacts, requireStoredFacts } from '@/lib/site-facts';
  * 8 Dec 2026 (onboarding spec 5.2): #app says what "About you" keeps (the name in English letters, and if given the
  * birthday's day and month and the kind of work), why, who sees it and how to change or remove it; the app is for
  * people 18 and over, matching its Google Play target age.
+ *
+ * 8 Dec 2026 (owner decision, rewards app D10): deleting the account keeps scrambled codes of the phone number and of
+ * the app on the phone (the keyed hashes the welcome check reads, never the number or the install id), so the welcome
+ * gift can't be claimed twice, kept while the app's rewards run.
  */
 export const dynamic = 'force-static';
 
@@ -27,8 +31,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-// Still 6 December: move it to the day the 8 Dec lines (About you, 18 and over) go live, with lib/app-pages.test.ts.
-const UPDATED = '6 December 2026';
+// The 8 Dec lines (About you, 18 and over, what Delete account keeps). Moves with lib/app-pages.test.ts.
+const UPDATED = '8 December 2026';
 
 export default async function PrivacyPage() {
   await requireStoredFacts();
@@ -179,14 +183,20 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         {/* OWNER-CHECK: new 2026-12-08 (birthday and work go; the date of a birthday gift stays in the ledger with the
-            scrambled number, because the one-gift-in-365-days rule reads it, so the policy has to say so) */}
+            scrambled number, because the one-gift-in-365-days rule reads it, so the policy has to say so). Changed
+            2026-12-08 (owner decision): the scrambled codes of the phone number and of the app on the phone, so the
+            welcome gift can't be claimed twice, kept while the app's rewards run. No "can't be turned back into your
+            number": the number's code stays on the deleted account's row, which still links to the order records kept
+            above. The number's code also serves the birthday, invite and Spin & Win limits, hence "the rules of our app
+            rewards". */}
         <p>
           To delete your account, open the app and go to Account, then Delete account. Your number, name, birthday, work,
           invite code, saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep
-          your order records, with the name, number and address on them, for the shop’s sales and tax records; your Cheese
-          Cash history, with no number or name on it; and a scrambled copy of your number and the date of any birthday
-          gift, so a welcome gift is only ever given once and a birthday gift at most once a year. Copies in our nightly
-          backups are deleted within 30 days. No app? Call us on{' '}
+          your order records, with the name, number and address on them, for the shop’s sales and tax records, and your
+          Cheese Cash history, with no number or name on it. We also keep scrambled codes of your phone number and of the
+          app on your phone, so the welcome gift can’t be claimed twice, and the dates of any welcome or birthday gift, so
+          a birthday gift comes at most once a year. We use these codes only for the rules of our app rewards. We keep
+          them while our app rewards run. Copies in our nightly backups are deleted within 30 days. No app? Call us on{' '}
           <a href={CALL_ONLY_LINE.tel} className="text-cheese underline underline-offset-4">{CALL_ONLY_LINE.display}</a> or
           email{' '}
           <a href={`mailto:${BUSINESS.email}`} className="text-cheese underline underline-offset-4">{BUSINESS.email}</a>. The

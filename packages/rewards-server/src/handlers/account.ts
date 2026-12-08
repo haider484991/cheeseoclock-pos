@@ -216,8 +216,10 @@ export async function updateProfile(ctx: HandlerContext, input: EndpointInput): 
 /**
  * DELETE me (Apple and Google Play require in-app deletion): see deleteCustomerData. The phone, name and invite code
  * go, every session row is deleted (this token stops working at once), addresses and devices are removed, what is left
- * of the Cheese Cash is forfeited; the shop's order rows stay (its books); the phone's salted hash stays so a new
- * account on the same number never gets a second welcome.
+ * of the Cheese Cash is forfeited; the shop's order rows stay (its books); the phone number's keyed hash stays on the
+ * row so a new account on the same number never gets a second welcome, and the keyed hash of each device a welcome was
+ * paid for is kept with the day it was paid (rw_deleted_welcome_devices, owner decision 8 Dec 2026), so another number
+ * on that phone doesn't either. The details, and what else stays: deleteCustomerData.
  */
 export async function deleteMe(ctx: HandlerContext): Promise<DeleteMeResponse> {
   const session = await requireSession(ctx);

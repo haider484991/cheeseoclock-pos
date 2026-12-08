@@ -229,6 +229,8 @@ export interface ShopPolicy {
    * `validateModifierSelection` and the item's own modifiers (bad_choice), `buy1Get1OpenAt` (item_unavailable),
    * `deliveryMinimumShortfallCents` (below_minimum), `zoneFeeItemFor` (the fee line), then lib/pricing `priceOrder`
    * with the pick-up or delivery % and category percents. Never writes. `now` is the clock for the deal hours.
+   * POST orders calls it inside its transaction, after reading the four above before it: it must price from what
+   * those reads loaded (the site keeps them per request), never wait on a read of its own.
    */
   priceCart(request: PriceCartRequest, now: Date): Promise<PriceCartResult>;
 }

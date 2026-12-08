@@ -25,6 +25,8 @@ export const EXPORT_TABLES = [
   { table: 'rw_item_costs', orderBy: 'branch_id, item_id' },
   { table: 'rw_owner_queue', orderBy: 'created_at, id' },
   { table: 'rw_admin_log', orderBy: 'created_at, id' },
+  // 0004: no customer or order column (hashes and days only).
+  { table: 'rw_deleted_welcome_devices', orderBy: 'paid_on, device_hash' },
   { table: 'rw_schema_version', orderBy: 'version' },
 ] as const;
 

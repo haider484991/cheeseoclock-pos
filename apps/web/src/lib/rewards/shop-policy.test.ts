@@ -9,10 +9,16 @@ import type { PriceCartRequest, ShopPricedCart } from '@cheeseoclock/rewards-ser
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heartbeat, LIVE, liveMenu, publishMenu, siteDb } from './__fixtures__/rewards-db';
 
-const db = vi.hoisted(() => ({ pg: null as unknown as { query: (t: string, v: unknown[]) => Promise<{ rows: unknown[] }> } }));
+const db = vi.hoisted(() => ({
+  pg: null as unknown as { query: (t: string, v: unknown[]) => Promise<{ rows: unknown[] }> },
+  /** Statements sent through sql() so far (the stored menu, the till's heartbeat, the status table's check). */
+  queries: 0,
+}));
 vi.mock('@/lib/db', () => ({
-  sql: () => (strings: TemplateStringsArray, ...values: unknown[]) =>
-    db.pg.query(strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values).then((r) => r.rows),
+  sql: () => (strings: TemplateStringsArray, ...values: unknown[]) => {
+    db.queries += 1;
+    return db.pg.query(strings.reduce((acc, s, i) => acc + (i > 0 ? `$${i}` : '') + s, ''), values).then((r) => r.rows);
+  },
   pgClient: () => {
     throw new Error('not in these tests');
   },
@@ -258,6 +264,22 @@ describe('the menu, offers and areas as the website shows them', () => {
     // An older till's beat turns it off at once.
     await heartbeat(pg, { appCredit: false });
     expect(await siteShopPolicy().storeStatus(now())).toMatchObject({ accepting: true, appCreditBilled: false });
+  });
+
+  it('POST orders reads the four before its transaction; priceCart inside it then prices from what they loaded, with no read of its own', async () => {
+    // packages/rewards-server checkout.ts placeOrder: menu, storeStatus, deliveryZones and buy1Get1Rules on the
+    // request's pool before BEGIN, priceCart inside the transaction. A read there would wait on the pool's other
+    // connection while the transaction holds its own and the customer's row lock (TX_DEADLINE, 7 Dec 2026).
+    const shop = siteShopPolicy();
+    await Promise.all([shop.menu(), shop.storeStatus(now()), shop.deliveryZones(), shop.buy1Get1Rules()]);
+    const before = db.queries;
+    expect(before).toBeGreaterThan(0);
+    const result = await shop.priceCart(
+      { fulfilment: 'delivery', zoneId: 'dha-6', lines: [line(LIVE.classicCrispyChicken, 2), line(LIVE.friesLarge)] },
+      now(),
+    );
+    expect(result).toMatchObject({ ok: true, priced: { totalCents: 211_475, zone: { id: 'dha-6' } } });
+    expect(db.queries - before).toBe(0);
   });
 
   it('leaves the Buy 1 Get 1 deals off the menu while the owner has them off', async () => {

@@ -106,9 +106,12 @@ describe('runRewardsNightly', () => {
     const customers = objects.get(`${dir}rw_customers.jsonl`)!.value.trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(customers).toHaveLength(1);
     expect(customers[0]).toMatchObject({ phone: PHONE, name: 'Sana', referral_code: 'SANA42' });
-    // 0001_rewards, 0002_app_credit (APP CREDIT, phase 2) and 0003_profile (about you, the birthday gift).
+    // 0001_rewards, 0002_app_credit (APP CREDIT, phase 2), 0003_profile (about you, the birthday gift) and
+    // 0004_deleted_welcome_devices (what Delete account keeps). Pinned, not read from the file names, so a migration a
+    // sync drops or adds fails here. Needs 0004 synced from the rewards app repo (scripts/sync-to-site.mjs): until then
+    // the synced package has only 0001-0003 and this line fails.
     const versions = objects.get(`${dir}rw_schema_version.jsonl`)!.value.trim().split('\n').map((l) => (JSON.parse(l) as { version: number }).version);
-    expect(versions.sort()).toEqual([1, 2, 3]);
+    expect(versions.sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
     const manifest = JSON.parse(objects.get(`${dir}manifest.json`)!.value) as { complete: boolean; tables: Array<{ table: string; rows: number; written: boolean }> };
     expect(manifest.complete).toBe(true);
     expect(manifest.tables.find((t) => t.table === 'rw_customers')).toEqual({ table: 'rw_customers', rows: 1, complete: true, written: true });
