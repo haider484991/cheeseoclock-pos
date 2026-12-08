@@ -56,6 +56,7 @@ export {
   adminGetSettings,
   adminItemCosts,
   adminPatchSettings,
+  adminProfessionCounts,
   adminQueue,
   adminQueueAct,
   adminSetItemCost,

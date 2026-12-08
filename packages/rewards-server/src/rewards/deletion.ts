@@ -11,7 +11,8 @@ import { appendLedger, loadLedger } from '../repo/ledger';
  * - whatever Cheese Cash is left is forfeited with ledger rows (the ledger itself is append-only and keeps no names);
  * - every sign-in session row is DELETED (with its device and network hashes), and every sign-in challenge of the phone;
  * - saved addresses and devices are removed; app orders lose their device hash and address key;
- * - the phone, name and invite code go (the code also from the invites it made: it is built from the name);
+ * - the phone, name and invite code go (the code also from the invites it made: it is built from the name), and the
+ *   birthday (with its save time) and work answer;
  * - the phone's salted hash stays, so a new account on the same number never gets a second welcome.
  * The shop's own order rows (web_orders: name, phone, address of app orders) stay for its sales and tax records; the
  * privacy page says so. Returns false when there is no such customer or the account is already deleted.
@@ -48,10 +49,12 @@ export async function deleteCustomerData(db: Db, customerId: string, now: Date):
     await tx.query('DELETE FROM rw_addresses WHERE customer_id = $1', [customer.id]);
     await tx.query('DELETE FROM rw_devices WHERE customer_id = $1', [customer.id]);
     await tx.query(`UPDATE rw_referrals SET code = 'DELETED' WHERE inviter_id = $1`, [customer.id]);
-    await tx.query('UPDATE rw_customers SET phone = NULL, name = NULL, referral_code = NULL, deleted_at = $2 WHERE id = $1', [
-      customer.id,
-      now,
-    ]);
+    await tx.query(
+      `UPDATE rw_customers SET phone = NULL, name = NULL, referral_code = NULL, birth_day = NULL, birth_month = NULL,
+                              birthday_set_at = NULL, profession = NULL, deleted_at = $2
+        WHERE id = $1`,
+      [customer.id, now],
+    );
     return true;
   });
 }

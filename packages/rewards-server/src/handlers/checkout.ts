@@ -3,6 +3,7 @@ import {
   addMinutes,
   MINUTE_MS,
   PlaceOrderRequestSchema,
+  printableName,
   quoteOrder,
   QuoteRequestSchema,
   type ApiErrorCode,
@@ -312,7 +313,8 @@ export async function placeOrder(ctx: HandlerContext, input: EndpointInput): Pro
     const notes = composeAppNotes({ buy1Get1: c.buy1Get1, social, notes: body.notes });
     const values = [
       id,
-      customer.name ?? config.fallbackCustomerName,
+      // The till prints in Code Page 437: an Urdu or emoji WhatsApp name would come out as "????" on the ticket.
+      printableName(customer.name) ?? config.fallbackCustomerName,
       phone,
       c.address === null ? PICKUP_ADDRESS : c.address.line,
       c.zone === null ? PICKUP_AREA : c.zone.name,

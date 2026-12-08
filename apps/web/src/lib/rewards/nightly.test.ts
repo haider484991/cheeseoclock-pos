@@ -97,7 +97,7 @@ describe('runRewardsNightly', () => {
     const { bucket, objects } = memoryBucket();
     const summary = await runRewardsNightly({ db: pgliteDb(migrated), bucket, now: NOW, log: () => undefined });
 
-    expect(summary.nightly).toMatchObject({ ok: true, done: true, customers: 1, failed: 0 });
+    expect(summary.nightly).toMatchObject({ ok: true, done: true, customers: 1, birthdays: 0, failed: 0 });
     expect(summary.export).toMatchObject({ ok: true, date: '2026-12-05', complete: true, skipped: [] });
     expect(summary.cleanup).toEqual({ ok: true, deleted: 0, days: [] });
 
@@ -106,9 +106,9 @@ describe('runRewardsNightly', () => {
     const customers = objects.get(`${dir}rw_customers.jsonl`)!.value.trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(customers).toHaveLength(1);
     expect(customers[0]).toMatchObject({ phone: PHONE, name: 'Sana', referral_code: 'SANA42' });
-    // 0001_rewards and 0002_app_credit (APP CREDIT, phase 2).
+    // 0001_rewards, 0002_app_credit (APP CREDIT, phase 2) and 0003_profile (about you, the birthday gift).
     const versions = objects.get(`${dir}rw_schema_version.jsonl`)!.value.trim().split('\n').map((l) => (JSON.parse(l) as { version: number }).version);
-    expect(versions.sort()).toEqual([1, 2]);
+    expect(versions.sort()).toEqual([1, 2, 3]);
     const manifest = JSON.parse(objects.get(`${dir}manifest.json`)!.value) as { complete: boolean; tables: Array<{ table: string; rows: number; written: boolean }> };
     expect(manifest.complete).toBe(true);
     expect(manifest.tables.find((t) => t.table === 'rw_customers')).toEqual({ table: 'rw_customers', rows: 1, complete: true, written: true });

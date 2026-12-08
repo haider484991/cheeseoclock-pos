@@ -10,3 +10,4 @@ export * from './levels';
 export * from './spin';
 export * from './budget';
 export * from './spin-wheel';
+export * from './birthday';

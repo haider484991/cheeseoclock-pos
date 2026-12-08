@@ -1,20 +1,21 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import type { AdminCustomer } from '@cheeseoclock/rewards-server';
 import { fullDay, money } from '@/lib/dashboard/format';
 import { LEVEL_WORD } from '@/lib/dashboard/rewards-form';
+import { customerBirthday, customerWork, type FinderCustomer } from '@/lib/dashboard/rewards-profile';
 import { Card, Row } from '../ui';
 import { DANGER_BUTTON, DoneBox, ErrorBox, INPUT, LABEL, MainButton, PLAIN_BUTTON, postJson } from './form-bits';
 
 /**
  * Find an app customer by their number (sent in the body, never in the address), see their Cheese Cash with the
  * number masked, mark them as staff (staff earn nothing), or delete their personal data exactly as the app's own
- * "Delete account" does, after a second tap.
+ * "Delete account" does, after a second tap. Their birthday and work show read only, so a WhatsApp question about a
+ * birthday gift can be answered; only the customer changes them, in the app.
  */
 export function CustomerFinder() {
   const [phone, setPhone] = useState('');
-  const [customer, setCustomer] = useState<AdminCustomer | null>(null);
+  const [customer, setCustomer] = useState<FinderCustomer | null>(null);
   const [none, setNone] = useState(false);
   const [busy, setBusy] = useState<null | 'find' | 'staff' | 'delete'>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export function CustomerFinder() {
     setConfirmDelete(false);
     setCustomer(null);
     setBusy('find');
-    const r = await postJson<{ customer: AdminCustomer | null }>('/dashboard/api/rewards/customers/find', { phone });
+    const r = await postJson<{ customer: FinderCustomer | null }>('/dashboard/api/rewards/customers/find', { phone });
     setBusy(null);
     if (!r.ok) return setError(r.message);
     if (r.data.customer === null) setNone(true);
@@ -41,7 +42,7 @@ export function CustomerFinder() {
     setError(null);
     setDone(null);
     setBusy('staff');
-    const r = await postJson<{ customer: AdminCustomer }>(`/dashboard/api/rewards/customers/${encodeURIComponent(customer.id)}/staff`, { isStaff });
+    const r = await postJson<{ customer: FinderCustomer }>(`/dashboard/api/rewards/customers/${encodeURIComponent(customer.id)}/staff`, { isStaff });
     setBusy(null);
     if (!r.ok) return setError(r.message);
     setCustomer(r.data.customer);
@@ -102,6 +103,9 @@ export function CustomerFinder() {
             <Row label="Delivered app orders" value={String(customer.deliveredOrders)} />
             <Row label="Last delivered" value={customer.lastDeliveredAt ? fullDay(customer.lastDeliveredAt) : '–'} />
             <Row label="Staff" value={customer.isStaff ? 'Yes: earns nothing' : 'No'} />
+            {/* OWNER-CHECK: new 2026-12-08. Left out by a rewards server that predates them (undefined). */}
+            {customer.birthday !== undefined ? <Row label="Birthday" value={customerBirthday(customer.birthday, customer.birthdayNext)} /> : null}
+            {customer.profession !== undefined ? <Row label="Work" value={customerWork(customer.profession)} /> : null}
           </div>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <button type="button" onClick={() => void setStaff(!customer.isStaff)} disabled={busy !== null} className={PLAIN_BUTTON}>
@@ -119,7 +123,7 @@ export function CustomerFinder() {
                 Delete this customer?
               </p>
               <p className="mt-0.5 text-sm">
-                Their number, name, invite code, saved addresses and sign-ins go, and any Cheese Cash left is lost. Order records stay for sales
+                Their number, name, birthday, work, invite code, saved addresses and sign-ins go, and any Cheese Cash left is lost. Order records stay for sales
                 and tax. This cannot be undone.
               </p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">

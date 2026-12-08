@@ -32,6 +32,7 @@ interface StoredRefs {
   spinId?: string;
   prizeKind?: string;
   shareBps?: number;
+  birthdayOn?: string;
 }
 
 function storedRefs(refs: LedgerRefs): StoredRefs {
@@ -40,6 +41,7 @@ function storedRefs(refs: LedgerRefs): StoredRefs {
   if (refs.spinId !== undefined) out.spinId = refs.spinId;
   if (refs.prizeKind !== undefined) out.prizeKind = refs.prizeKind;
   if (refs.shareBps !== undefined) out.shareBps = refs.shareBps;
+  if (refs.birthdayOn !== undefined) out.birthdayOn = refs.birthdayOn;
   return out;
 }
 
@@ -58,6 +60,7 @@ function refsOf(row: Row, names: ReadonlyMap<string, string>): LedgerRefs {
   if (typeof stored.spinId === 'string') refs.spinId = stored.spinId;
   if (typeof stored.prizeKind === 'string') refs.prizeKind = stored.prizeKind;
   if (typeof stored.shareBps === 'number') refs.shareBps = stored.shareBps;
+  if (typeof stored.birthdayOn === 'string') refs.birthdayOn = stored.birthdayOn;
   const note = textOrNull(row.note);
   if (note !== null) refs.note = note;
   return refs;
@@ -119,6 +122,21 @@ export async function appendLedger(db: Db, customerId: string, rows: readonly Ke
     if (id !== undefined) written.set(key, text(id));
   }
   return written;
+}
+
+/**
+ * The start date ("YYYY-MM-DD") of the newest birthday gift on any account with this phone, deleted ones included
+ * (phone_hash outlives a deletion), or null. The one-gift-in-365-days rule reads the ledger, never the saved date, so
+ * changing the date or making a new account cannot earn a second gift.
+ */
+export async function lastBirthdayGiftOn(db: Db, phoneHash: string): Promise<string | null> {
+  const rows = await db.query<{ last: unknown }>(
+    `SELECT max(l.refs ->> 'birthdayOn') AS last
+       FROM rw_ledger l JOIN rw_customers c ON c.id = l.customer_id
+      WHERE c.phone_hash = $1 AND l.kind = 'grant' AND l.reason = 'birthday'`,
+    [phoneHash],
+  );
+  return textOrNull(rows[0]?.last);
 }
 
 /** Every customer's balance summed in SQL: what customers hold (lots never go below zero, lapses written nightly). */

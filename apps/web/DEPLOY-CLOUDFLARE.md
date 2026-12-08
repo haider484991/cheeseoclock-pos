@@ -131,7 +131,17 @@ both columns on demand too, but that path has no lock timeout.
 **Order**: migration → Worker deploy (nothing changes while the till is older; the level names Crispy Signature, Cheesy
 Star and Crown Crust go live) → the till release that announces `app_credit` (every polling till) → the Spend switch
 says "The till puts Cheese Cash on the bill" → the owner switches on Spend, then Welcome gift, Refer & Earn and Sorry
-credit. Spin & Win stays locked (lawyer first).
+credit. Spin & Win (accepted by the owner on 8 Dec 2026, `REWARDS_SPIN_CLEARED` set) counts as on only while Cheese
+Cash can be spent.
+
+**Profile and birthday gift** (`packages/rewards-server/migrations/0003_profile.sql`: four nullable `rw_customers`
+columns for birthday day and month, when it was saved, and type of work; two CHECKs; the ledger reason `birthday`;
+schema version 3). Same rules as 0002: only with the user's OK, outside shop hours, as cheeseoclock_web, test copy first
+(`for-schema.mjs 0003_profile.sql --role cheeseoclock_cftest --schema cftest`). **Run it before the Worker deploy**: the
+server needs schema version 3, so a newer Worker on an older database answers 503 on `/api/app/v1`. **Order**:
+migration → Worker deploy → the app build on Play → the owner approves the amount and words → the Birthday gift switch
+(checklist: `docs/LAUNCH-DECISIONS.md` D13 in the rewards app repo). The nightly cron (`0 21 * * *`) pays the gifts;
+the Settings page says when it last ran. `0003_profile.down.sql` refuses once any birthday gift exists.
 
 **Rollback**: the owner's Spend switch is the kill switch (instant). Before rolling the Worker back once spending has
 been on: Spend off, then wait until no `web_orders` row is `new` with `app_credit_cents > 0` (45 minutes at most),

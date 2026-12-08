@@ -51,6 +51,7 @@ export const ENDPOINTS = {
   authSignOut: { method: 'POST', path: 'auth/sign-out', auth: 'customer', idempotent: false, body: null, response: auth.SignOutResponseSchema },
   deleteMe: { method: 'DELETE', path: 'me', auth: 'customer', idempotent: false, body: null, response: auth.DeleteMeResponseSchema },
   me: { method: 'GET', path: 'me', auth: 'customer', idempotent: false, body: null, response: me.MeResponseSchema },
+  updateProfile: { method: 'PATCH', path: 'me', auth: 'customer', idempotent: false, body: me.UpdateProfileRequestSchema, response: me.UpdateProfileResponseSchema },
   saveAddress: { method: 'POST', path: 'me/addresses', auth: 'customer', idempotent: false, body: me.SaveAddressRequestSchema, response: me.SaveAddressResponseSchema },
   deleteAddress: { method: 'DELETE', path: 'me/addresses/:id', auth: 'customer', idempotent: false, body: null, response: me.DeleteAddressResponseSchema },
   menu: { method: 'GET', path: 'menu', auth: 'none', idempotent: false, body: null, response: MenuResponseSchema },

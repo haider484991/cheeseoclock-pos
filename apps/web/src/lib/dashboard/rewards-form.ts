@@ -10,11 +10,14 @@ import { money } from './format';
  * orders, minutes. Text is turned into whole paisa and whole basis points with string arithmetic, never a float.
  * Only plain data crosses to the rewards server (it checks the whole object with its own schema).
  *
- * Spin & Win is shown but locked (launch decision D4) until a lawyer has checked it; a locked switch that is somehow
- * on can still be turned off. Spending Cheese Cash, the welcome gift, Refer & Earn and the sorry credit are the
+ * Spin & Win is locked unless REWARDS_SPIN_CLEARED is set on the Worker: the owner accepted it on 8 Dec 2026 without a
+ * lawyer's opinion (launch decision D4), and the live Worker has it set. A locked switch that is somehow on can still
+ * be turned off. Spending Cheese Cash, the welcome gift, Refer & Earn, the sorry credit and the birthday gift are the
  * owner's to switch (phase 2, APP CREDIT): the rewards server still lets customers spend only while the till bills
- * Cheese Cash on its own line, and refuses the three credit switches while Spend is off. The page says which (spendNote).
+ * Cheese Cash on its own line, and refuses the credit switches while Spend is off, so the form greys them out then
+ * (spendWaits). The page says which (spendNote).
  * Spin & Win prizes are Cheese Cash too: the wheel runs only while customers can spend them (spinNote).
+ * The birthday gift is paid only by the nightly job, so its group says when that last ran (nightlyNote).
  *
  * The levels carry the shop's menu names, so customers learn the menu: Crispy Signature, Cheesy Star, Crown Crust
  * (LEVEL_WORD). The keys stay cheddar, gouda and parmesan everywhere in code, the database and the API.
@@ -32,6 +35,8 @@ export interface SettingField {
   kind: FieldKind;
   /** A few words under the field: what it counts, or "of the food". */
   help?: string;
+  /** Help worked out from other settings as the owner types, so a typed number in it can never go stale. */
+  liveHelp?: (settings: RewardSettings) => string;
 }
 
 export interface SettingGroup {
@@ -42,7 +47,7 @@ export interface SettingGroup {
   fields: SettingField[];
 }
 
-export const SPIN_LOCKED = 'Spin & Win stays off until a lawyer has checked it.';
+export const SPIN_LOCKED = 'Spin & Win is locked on this server.';
 /** Under the Spend switch: whether the till that last beat bills Cheese Cash (APP CREDIT, phase 2). */
 export const SPEND_TILL_READY = 'The till puts Cheese Cash on the bill: customers can spend it while this is on.';
 export const SPEND_TILL_WAITING = 'Waiting for the till update: customers can spend it only once the till puts it on the bill.';
@@ -59,6 +64,65 @@ export const NEEDS_SPEND = 'Gives Cheese Cash for orders: needs Spend on.';
 export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
   spinEnabled: SPIN_LOCKED,
 };
+
+/**
+ * The switches whose credit is only any use on an order: the rewards server refuses to turn them on while Spend is
+ * off (CREDIT_SWITCHES in its handlers/owner.ts), so the form greys them out then instead of failing on Save.
+ */
+export const CREDIT_SWITCHES: readonly SettingKey[] = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled'];
+
+/**
+ * True while this switch can't go on because the form's Spend switch is off. It only greys out a switch that is off:
+ * one already on can still be turned off, and the server has the last word on Save.
+ */
+export function spendWaits(field: SettingField, spendOn: boolean): boolean {
+  return field.kind === 'switch' && !spendOn && CREDIT_SWITCHES.includes(field.path[0]);
+}
+
+/**
+ * Under the birthday gift amount: the most of it one smallest spending order can use, from the Spend settings (the
+ * same sum as the rewards server's quote: the cap's share of the food, rounded down to whole rupees). With the proposed
+ * Spend settings that equals the proposed gift, so a bigger gift can't be used in full on one smallest order. (No amount
+ * is written out here: site-copy.test.ts refuses hand-typed rupee amounts in the site's source.)
+ */
+export function birthdayUseNote(settings: Pick<RewardSettings, 'spendMinEligibleCents' | 'spendCapBps'>): string {
+  const capCents = Math.floor((settings.spendMinEligibleCents * settings.spendCapBps) / 10_000);
+  const usable = capCents - (capCents % 100);
+  // OWNER-CHECK: new 2026-12-08
+  return `A ${money(settings.spendMinEligibleCents)} order can use up to ${money(usable)} of it`;
+}
+
+/** Pakistan keeps UTC+5 all year (no daylight saving), as the rewards server's time.ts does. */
+const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** The Karachi date of a moment, "2026-12-09". Kept here so the form (a client component) needs no rewards package. */
+function karachiDayKey(at: Date): string {
+  return new Date(at.getTime() + KARACHI_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** A "YYYY-MM-DD" day as "9 Dec", or "9 Dec 2027" with the year. */
+export function dayKeyWords(key: string, withYear = false): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return key;
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(d);
+}
+
+/**
+ * The status line in the Birthday gift group. The nightly job (02:00 PKT) is the only thing that pays the gift and
+ * stamps each customer with that day (rw_customers.nightly_on), so `lastOn` is the newest stamp. Red once it is older
+ * than yesterday in Karachi, or when it has never run (null).
+ */
+export function nightlyNote(lastOn: string | null, now: Date): { text: string; stale: boolean } {
+  const yesterday = karachiDayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  // OWNER-CHECK: new 2026-12-08
+  if (lastOn === null) return { text: 'Birthday gifts are paid by the nightly job. It has not run yet.', stale: true };
+  if (lastOn < yesterday) {
+    // OWNER-CHECK: new 2026-12-08
+    return { text: `Birthday gifts are paid by the nightly job. It has not run since ${dayKeyWords(lastOn)}.`, stale: true };
+  }
+  // OWNER-CHECK: new 2026-12-08
+  return { text: `Nightly job last ran: ${dayKeyWords(lastOn)}`, stale: false };
+}
 
 /** The line under the Spend switch: what the till that last beat can bill. */
 export function spendNote(tillBillsCredit: boolean): string {
@@ -86,6 +150,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
       { path: ['referEnabled'], label: 'Refer & Earn', kind: 'switch', help: NEEDS_SPEND },
       { path: ['levelsEnabled'], label: 'Levels (Cheesy Star and Crown Crust)', kind: 'switch' },
       { path: ['lateApologyEnabled'], label: 'Sorry credit for a late delivery', kind: 'switch', help: NEEDS_SPEND },
+      // OWNER-CHECK: new 2026-12-08
+      { path: ['birthdayEnabled'], label: 'Birthday gift', kind: 'switch', help: NEEDS_SPEND },
       { path: ['spendEnabled'], label: 'Spend Cheese Cash on an order', kind: 'switch' },
       { path: ['spinEnabled'], label: 'Spin & Win', kind: 'switch' },
     ],
@@ -167,6 +233,15 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     fields: [
       { path: ['lateApologyCents'], label: 'Sorry credit', kind: 'rupees' },
       { path: ['lateApologyMinutes'], label: 'Late when this long past the promised time', kind: 'minutes' },
+    ],
+  },
+  {
+    // OWNER-CHECK: new 2026-12-08 (the amount's help line comes from the Spend settings: birthdayUseNote)
+    id: 'birthday',
+    title: 'Birthday gift',
+    fields: [
+      { path: ['birthdayCreditCents'], label: 'Birthday gift', kind: 'rupees', liveHelp: birthdayUseNote },
+      { path: ['birthdayValidDays'], label: 'Birthday gift lasts', kind: 'days', help: 'shop nights, from the birthday' },
     ],
   },
   {

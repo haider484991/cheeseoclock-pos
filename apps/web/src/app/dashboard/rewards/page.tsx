@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { adminSummary } from '@cheeseoclock/rewards-server';
 import { NotOwner, NotReady, RewardsShell } from '@/components/dashboard/rewards/frame';
 import { Card, Note, Pill, Row, StatTile } from '@/components/dashboard/ui';
@@ -7,6 +8,7 @@ import { count, moneyWhole } from '@/lib/dashboard/format';
 import { seesRewards } from '@/lib/dashboard/perms';
 import { loadForOwner } from '@/lib/dashboard/rewards';
 import { bpsToPercentText } from '@/lib/dashboard/rewards-form';
+import { birthdayBudget } from '@/lib/dashboard/rewards-profile';
 import { requireUser } from '@/lib/dashboard/session';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +47,12 @@ export default async function RewardsOverviewPage() {
     s.settings.referEnabled ? 'Refer & Earn' : null,
     s.settings.levelsEnabled ? 'Levels (Cheesy Star, Crown Crust)' : null,
     s.settings.lateApologyEnabled ? 'Sorry credit' : null,
+    s.settings.birthdayEnabled ? 'Birthday gift' : null,
   ].filter((x): x is string => x !== null);
+  // A rewards server from before the birthday gift sends no birthday figures (the contract defaults them to zero).
+  const birthday = s.birthday ?? { givenCents: 0, count: 0 };
+  // Birthday gifts sit inside the Cashback budget; their own line shows while the gift is on or this month gave any.
+  const showBirthday = s.settings.birthdayEnabled || birthday.count > 0;
 
   return (
     <RewardsShell user={user} title="Rewards" sub={`The app’s Cheese Cash · ${monthWords(s.month)}`} current="overview">
@@ -96,7 +103,11 @@ export default async function RewardsOverviewPage() {
           <div className="text-sm">
             <Row label="App food sales this month" value={moneyWhole(s.budget.salesCents)} />
             {s.budget.lines.map((l) => (
-              <Row key={l.key} label={BUDGET_WORD[l.key] ?? l.key} value={`${moneyWhole(l.usedCents)} of ${moneyWhole(l.limitCents)}`} />
+              <Fragment key={l.key}>
+                <Row label={BUDGET_WORD[l.key] ?? l.key} value={`${moneyWhole(l.usedCents)} of ${moneyWhole(l.limitCents)}`} />
+                {/* OWNER-CHECK: new 2026-12-08 */}
+                {l.key === 'cashback' && showBirthday ? <Row label="Birthday gifts" value={birthdayBudget(birthday)} muted /> : null}
+              </Fragment>
             ))}
             <Row label="Total" value={`${moneyWhole(s.budget.usedCents)} of ${moneyWhole(s.budget.limitCents)}`} strong />
           </div>

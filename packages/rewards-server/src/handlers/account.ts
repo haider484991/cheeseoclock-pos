@@ -1,34 +1,92 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import {
+  addDays,
   balances,
+  BIRTHDAY_MIN_ORDERS,
+  birthdayGiftOf,
+  dayKeyStart,
   flagsOf,
   levelProgress,
+  nextGiftOn,
   publicRules,
   SaveAddressRequestSchema,
+  UpdateProfileRequestSchema,
+  type BirthdayNext,
   type CartLine,
   type DeleteAddressResponse,
   type DeleteMeResponse,
   type LevelInfo,
   type MeResponse,
+  type Profile,
+  type RewardSettings,
   type SaveAddressResponse,
   type SavedAddress,
+  type UpdateProfileResponse,
   type Usual,
   type WalletSummary,
 } from '@cheeseoclock/rewards-shared';
 
 import type { EndpointInput, HandlerContext } from '../context';
+import type { Db } from '../db';
 import { fail, HandlerError } from '../errors';
 import { choiceProblem, type AppMenu } from '../menu/app-menu';
 import { addressKey, deleteAddress as removeAddress, insertAddress, listAddresses, makeDefault, type StoredAddress } from '../repo/addresses';
-import { lockCustomer } from '../repo/customers';
-import { deliveredOrders } from '../repo/orders';
+import { lockCustomer, updateProfileFields, type Customer, type ProfileChanges } from '../repo/customers';
+import { lastBirthdayGiftOn } from '../repo/ledger';
+import { deliveredAppOrdersBefore, deliveredOrders, firstDeliveredAt } from '../repo/orders';
+import { takeOrRefuse } from '../repo/rate-limit';
 import { isOwnerPhone, requireSession } from '../repo/sessions';
 import { loadWallet } from '../repo/wallet';
 import { deleteCustomerData } from '../rewards/deletion';
 import { branchSettings, referralLink, requireCode, shopNow, summaryOf } from './common';
-import { parseInput } from './util';
+import { cleanName, parseInput } from './util';
 
 const MAX_ADDRESSES = 10;
+
+/** PATCH me: at most this many calls a day per customer (each birthday change restarts the 7-day wait anyway). */
+const PROFILE_LIMIT = { max: 20, minutes: 24 * 60 } as const;
+
+/**
+ * The birthday gift is paid while these hold (the nightly job's own test, birthdayGiftCheck 'off'): the settings, not
+ * the till's state, so "Next gift" says what the job will do.
+ */
+function birthdayGiftOn(settings: RewardSettings): boolean {
+  return settings.rewardsEnabled && settings.birthdayEnabled && settings.birthdayCreditCents > 0;
+}
+
+/**
+ * The next gift for the saved birthday, and whether a delivered order is still needed before it (the nightly job
+ * counts orders delivered before the birthday starts). Null with no birthday or with the gift off, and for staff: the
+ * nightly job never pays them ('staff'), so the app must not promise them a date. A window already open but lost for
+ * want of an order before it is skipped, so the app never asks for an order before a past date.
+ */
+async function birthdayNextOf(db: Db, customer: Customer, lastGiftOn: string | null, settings: RewardSettings, now: Date): Promise<BirthdayNext | null> {
+  if (customer.birthday === null || customer.birthdaySetAt === null || customer.isStaff || !birthdayGiftOn(settings)) return null;
+  const rules = { setAt: customer.birthdaySetAt, lastGiftOn, validDays: settings.birthdayValidDays };
+  let on = nextGiftOn(customer.birthday, { ...rules, now });
+  let ordersBefore = await deliveredAppOrdersBefore(db, customer.id, dayKeyStart(on));
+  if (ordersBefore < BIRTHDAY_MIN_ORDERS && dayKeyStart(on).getTime() <= now.getTime()) {
+    // From midnight after the open window's last day on, it no longer counts: the one after it.
+    on = nextGiftOn(customer.birthday, { ...rules, now: addDays(dayKeyStart(on), settings.birthdayValidDays) });
+    ordersBefore = await deliveredAppOrdersBefore(db, customer.id, dayKeyStart(on));
+  }
+  return { on, needsOrder: ordersBefore < BIRTHDAY_MIN_ORDERS };
+}
+
+/** About you: the customer's answers and the birthday gift's state (GET me, PATCH me, the owner's customer view). */
+export async function profileOf(db: Db, customer: Customer, settings: RewardSettings, now: Date): Promise<Profile> {
+  // One query at a time: inside a transaction the connection is shared (no pipelining behind the pooler).
+  const lastGiftOn = await lastBirthdayGiftOn(db, customer.phoneHash);
+  const birthdayNext = await birthdayNextOf(db, customer, lastGiftOn, settings, now);
+  const first = await firstDeliveredAt(db, customer.id);
+  return {
+    birthday: customer.birthday,
+    profession: customer.profession,
+    lastBirthdayGiftOn: lastGiftOn,
+    birthdayNext,
+    firstDeliveredAt: first?.toISOString() ?? null,
+  };
+}
 
 function savedAddress(a: StoredAddress): SavedAddress {
   return { id: a.id, label: a.label, line: a.line, area: a.area, zoneId: a.zoneId, isDefault: a.isDefault };
@@ -106,7 +164,43 @@ export async function me(ctx: HandlerContext): Promise<MeResponse> {
     referral: { code, link: referralLink(ctx.config, code) },
     addresses: (await listAddresses(ctx.db, customer.id)).map(savedAddress),
     usual: await usualOf(ctx, customer.id, shop?.menu ?? null),
+    profile: await profileOf(ctx.db, customer, settings, ctx.now),
+    birthdayGift: birthdayGiftOf(bal.lots),
   };
+}
+
+const sameBirthday = (a: Customer['birthday'], b: Customer['birthday']) =>
+  a !== null && b !== null && a.day === b.day && a.month === b.month;
+
+/**
+ * PATCH me: the customer's name (English letters, as the till prints it), birthday (day and month) and work; null
+ * removes the birthday or the work. Setting or changing the birthday needs the gift on (`birthday_off`); the same date
+ * again changes nothing, so its 7-day wait is not restarted; removing always works. 20 calls a day.
+ */
+export async function updateProfile(ctx: HandlerContext, input: EndpointInput): Promise<UpdateProfileResponse> {
+  const session = await requireSession(ctx);
+  const body = parseInput(UpdateProfileRequestSchema, input.body);
+  // Its own transaction: a call that fails later (birthday_off, a race) still uses up one of the 20.
+  await ctx.db.tx((db) =>
+    takeOrRefuse(db, ctx.config.hashSecret, ctx.now, [{ bucket: 'profile', key: session.customer.id, limit: PROFILE_LIMIT }]),
+  );
+  const settings = await branchSettings(ctx);
+  return ctx.db.tx(async (db) => {
+    const c = await lockCustomer(db, session.customer.id);
+    const changes: ProfileChanges = {};
+    // Already checked by CustomerNameSchema; runs of spaces become one, as the till prints it.
+    if (body.name !== undefined) changes.name = cleanName(body.name) ?? body.name;
+    if (body.birthday === null) {
+      if (c.birthday !== null) changes.birthday = null;
+    } else if (body.birthday !== undefined && !sameBirthday(body.birthday, c.birthday)) {
+      // OWNER-CHECK: new 2026-12-08
+      if (!settings.rewardsEnabled || !settings.birthdayEnabled) fail('birthday_off', 'Birthday gifts are off right now.');
+      changes.birthday = { ...body.birthday, setAt: ctx.now };
+    }
+    if (body.profession !== undefined) changes.profession = body.profession;
+    const customer = (await updateProfileFields(db, c.id, changes)) ?? c;
+    return { name: customer.name, profile: await profileOf(db, customer, settings, ctx.now) };
+  });
 }
 
 /**

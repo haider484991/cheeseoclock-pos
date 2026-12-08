@@ -28,6 +28,8 @@ const STATUS: Partial<Record<ApiErrorCode, number>> = {
   spin_closed: 409,
   already_spun: 409,
   challenge_expired: 410,
+  // Setting a birthday while the birthday gift is off: not a fault in the request, the gift is switched off.
+  birthday_off: 403,
   rate_limited: 429,
   internal: 500,
   unavailable: 503,

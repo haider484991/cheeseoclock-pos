@@ -95,6 +95,29 @@ export async function firstDeliveredOrder(db: Db, customerId: string): Promise<A
   return rows[0] ? appOrderOf(rows[0]) : null;
 }
 
+/**
+ * Delivered (not cancelled) app orders delivered before `before`: the birthday gift needs one before the birthday
+ * (BIRTHDAY_MIN_ORDERS), so a first order on the birthday itself never pays that year's gift.
+ */
+export async function deliveredAppOrdersBefore(db: Db, customerId: string, before: Date): Promise<number> {
+  const rows = await db.query<{ n: unknown }>(
+    `SELECT count(*)::int AS n FROM rw_app_orders
+      WHERE customer_id = $1 AND delivered_at IS NOT NULL AND delivered_at < $2 AND cancelled_at IS NULL`,
+    [customerId, before],
+  );
+  return int(rows[0]?.n ?? 0);
+}
+
+/** When the customer's first delivered (not cancelled) app order arrived: "What do you do?" is asked only near it. */
+export async function firstDeliveredAt(db: Db, customerId: string): Promise<Date | null> {
+  const rows = await db.query<{ at: unknown }>(
+    `SELECT min(delivered_at) AS at FROM rw_app_orders
+      WHERE customer_id = $1 AND delivered_at IS NOT NULL AND cancelled_at IS NULL`,
+    [customerId],
+  );
+  return dateOrNull(rows[0]?.at);
+}
+
 /** Delivered (not cancelled) app orders, newest first: the "usual" basket is picked from these. */
 export async function deliveredOrders(db: Db, customerId: string, limit: number): Promise<AppOrder[]> {
   const rows = await db.query(

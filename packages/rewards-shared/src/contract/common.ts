@@ -54,6 +54,8 @@ export const API_ERROR_CODES = [
   'already_spun',
   'challenge_expired',
   'wrong_code',
+  /** Setting or changing a birthday while the birthday gift is off (HTTP 403). Removing one always works. */
+  'birthday_off',
   'internal',
   /** The app's server is not ready (its tables are missing or older than the code): HTTP 503. Try again later. */
   'unavailable',

@@ -43,9 +43,10 @@ export interface ServerConfig {
    */
   smsSignIn: boolean;
   /**
-   * Spin & Win may be switched on (launch decision D4: only after a Pakistani lawyer's opinion). While false, a settings
-   * change that turns spinEnabled on (website admin or app owner) is refused with 'forbidden'; switching it off always
-   * works. The lead sets it (an env var) only after that opinion and the owner's OK.
+   * Spin & Win may be switched on (launch decision D4). The owner accepted it on 8 Dec 2026 without a lawyer's opinion,
+   * and the live Worker sets REWARDS_SPIN_CLEARED=true; whether it needs an 18+ line, and in what words, is still open
+   * for the owner. While false (the default, so a new Worker fails closed), a settings change that turns spinEnabled on
+   * (website admin or app owner) is refused with 'forbidden'; switching it off always works.
    */
   spinCleared: boolean;
 }

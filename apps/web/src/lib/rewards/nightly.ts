@@ -22,8 +22,9 @@ import { jobLog, rewardsDb } from './context';
  *    (expireHeldCredit), not at the next morning's first till poll, so step 1 gives the credit back tonight.
  * 1. runNightlyBatches: first the app orders whose final status the till's hook missed (reconcileAppOrders: the bridge's
  *    45-minute auto-cancel, a failed hook), then old rate-limit events, sign-in challenges and sessions are pruned, then
- *    each customer's level, lapsed credit and expiry reminders, in batches within a time budget. A pass cut short goes
- *    on at the next tick. The reminders are NOT sent (that would need paid WhatsApp templates): only counted.
+ *    each customer's level, lapsed credit, birthday gift (0003_profile) and expiry reminders, in batches within a time
+ *    budget. A pass cut short goes on at the next tick. The reminders are NOT sent (that would need paid WhatsApp
+ *    templates): only counted.
  * 2. Every rewards table (but rw_rate_limits) as JSONL, read in one REPEATABLE READ, READ ONLY transaction, to the
  *    private R2 bucket TILL_BACKUPS under rewards-export/<UTC yyyy-mm-dd>/<table>.jsonl with a manifest.json. A table
  *    cut short by the export's row limit is not written (the manifest says so): a short copy is never taken as a backup.
@@ -74,6 +75,8 @@ export interface RewardsNightlySummary {
         levelChanges: number;
         lapses: number;
         lapsedCents: number;
+        /** Birthday gifts paid tonight (a count only, like the rest of the line). */
+        birthdays: number;
         /** Expiry reminders due (never sent by this job). */
         reminders: number;
         pruned: NightlyRun['pruned'];
@@ -201,6 +204,7 @@ export async function runRewardsNightly(deps: RewardsNightlyDeps = {}): Promise<
       levelChanges: run.levelChanges.length,
       lapses: run.lapses,
       lapsedCents: run.lapsedCents,
+      birthdays: run.birthdays,
       reminders: run.reminders.length,
       pruned: run.pruned,
       failed: run.failed.length,

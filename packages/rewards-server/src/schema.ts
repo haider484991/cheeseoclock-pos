@@ -3,8 +3,11 @@ import { int, type Db, type Row } from './db';
 
 import { HandlerError, UNAVAILABLE_MESSAGE } from './errors';
 
-/** The rw_schema_version this code needs (migrations/0001_rewards.sql writes 1). */
-export const REQUIRED_SCHEMA_VERSION = 1;
+/**
+ * The rw_schema_version this code needs: migrations/0003_profile.sql writes 3 (it reads the birthday and profession
+ * columns on every sign-in). 0001 writes 1 and 0002 writes 2; they run first.
+ */
+export const REQUIRED_SCHEMA_VERSION = 3;
 
 /** Set once this isolate has seen a good schema; a missing one is checked again on the next request. */
 let confirmed = false;

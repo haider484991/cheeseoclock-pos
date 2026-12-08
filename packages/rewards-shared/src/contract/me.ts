@@ -1,7 +1,9 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import { z } from 'zod';
+import { isValidBirthday } from '../engine/birthday';
+import { CustomerNameSchema } from '../names';
 import { LEVELS } from '../settings';
-import { BpsSchema, CentsSchema, CountSchema, HttpsUrlSchema, IdSchema, ImageRefSchema, IsoDateTimeSchema, PhoneSchema } from './common';
+import { BpsSchema, CentsSchema, CountSchema, DayKeySchema, HttpsUrlSchema, IdSchema, ImageRefSchema, IsoDateTimeSchema, PhoneSchema } from './common';
 import { FlagsSchema, PublicRulesSchema } from './rules';
 
 export const LevelSchema = z.enum(LEVELS);
@@ -90,6 +92,48 @@ export const UsualSchema = z.object({
 });
 export type Usual = z.infer<typeof UsualSchema>;
 
+/**
+ * "What do you do?": only counted on the owner's dashboard (adminProfessionCounts), never used to pick offers per
+ * customer. OWNER-CHECK: choices (2026-12-08).
+ */
+export const PROFESSIONS = ['student', 'job', 'business', 'freelance', 'homemaker', 'other'] as const;
+export const ProfessionSchema = z.enum(PROFESSIONS);
+export type Profession = z.infer<typeof ProfessionSchema>;
+/** The dashboard's work line: live, non-staff accounts per answer, plus those who never answered. */
+export type ProfessionCounts = Record<Profession, number> & { notAnswered: number };
+
+/** Day and month only, never a year. 29 Feb is allowed. */
+export const BirthdaySchema = z
+  .strictObject({ day: z.int().min(1).max(31), month: z.int().min(1).max(12) })
+  .refine(isValidBirthday, { message: 'No such day in that month' });
+
+/** The next gift's start date for the saved birthday, and whether a delivered order is still needed before it. */
+export const BirthdayNextSchema = z.object({ on: DayKeySchema, needsOrder: z.boolean() });
+export type BirthdayNext = z.infer<typeof BirthdayNextSchema>;
+
+/** About you: the answers the customer gave, and the birthday gift's state. */
+export const ProfileSchema = z.object({
+  birthday: BirthdaySchema.nullable(),
+  profession: ProfessionSchema.nullable(),
+  /** Start date of the last birthday gift on this phone (the next is 365+ days later). */
+  lastBirthdayGiftOn: DayKeySchema.nullable(),
+  /** Null with no birthday or with the gift off. */
+  birthdayNext: BirthdayNextSchema.nullable(),
+  /** The first delivered app order (the 24 hours "What do you do?" may show in). */
+  firstDeliveredAt: IsoDateTimeSchema.nullable(),
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+/** A birthday gift the customer can still use (the newest, with something left). */
+export const BirthdayGiftSchema = z.object({
+  /** The window's start date: the app's "seen" key for the Happy birthday sheet (`bday.<startsOn>`). */
+  startsOn: DayKeySchema,
+  remainingCents: CentsSchema,
+  /** 03:00 after the last night: screens show lastShopDayKey(expiresAt), never this date. */
+  expiresAt: IsoDateTimeSchema,
+});
+export type BirthdayGift = z.infer<typeof BirthdayGiftSchema>;
+
 /** GET me */
 export const MeResponseSchema = z.object({
   phone: PhoneSchema,
@@ -102,5 +146,26 @@ export const MeResponseSchema = z.object({
   referral: z.object({ code: z.string().min(1).max(32), link: HttpsUrlSchema }),
   addresses: z.array(SavedAddressSchema),
   usual: UsualSchema.nullable(),
+  // Defaults keep a new app working against an old server (null = that server has no PATCH me: no questions asked);
+  // an old app strips them.
+  profile: ProfileSchema.nullable().default(null),
+  birthdayGift: BirthdayGiftSchema.nullable().default(null),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+/**
+ * PATCH me: any of these; null removes. Strict: unknown fields refused. Setting or changing the birthday needs the
+ * birthday gift on (`birthday_off` otherwise); the same date again changes nothing; removing always works.
+ */
+export const UpdateProfileRequestSchema = z
+  .strictObject({
+    name: CustomerNameSchema.optional(),
+    birthday: BirthdaySchema.nullable().optional(),
+    profession: ProfessionSchema.nullable().optional(),
+  })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), { message: 'Nothing to change' });
+/** What the app sends. */
+export type UpdateProfileRequest = z.input<typeof UpdateProfileRequestSchema>;
+
+export const UpdateProfileResponseSchema = z.object({ name: z.string().max(80).nullable(), profile: ProfileSchema });
+export type UpdateProfileResponse = z.infer<typeof UpdateProfileResponseSchema>;

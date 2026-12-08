@@ -1,6 +1,8 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import {
   addDays,
+  birthdayGiftCheck,
+  birthdayGrant,
   dayKey,
   lapsesDue,
   nightlyLevel,
@@ -14,7 +16,8 @@ import type { ServerLogEvent } from '../context';
 import { int, text, type Db } from '../db';
 import { safeError } from '../errors';
 import { lockCustomerRow } from '../repo/customers';
-import { appendLedger } from '../repo/ledger';
+import { appendLedger, lastBirthdayGiftOn } from '../repo/ledger';
+import { deliveredAppOrdersBefore } from '../repo/orders';
 import { loadSettings } from '../repo/settings';
 import { loadWallet } from '../repo/wallet';
 import { requireSchema } from '../schema';
@@ -32,6 +35,8 @@ export interface NightlyReport {
   levelChanges: { customerId: string; from: Level; to: Level }[];
   lapses: number;
   lapsedCents: number;
+  /** Birthday gifts paid (a count only: no phones, no names). This job tells nobody: the app shows them. */
+  birthdays: number;
   /** "Rs 300 of your Cheese Cash ends on 31 Dec": for whoever sends them. This job sends nothing. */
   reminders: NightlyReminder[];
   /** Rows deleted (start of a pass only; zeros on a continuation call). */
@@ -99,8 +104,8 @@ async function prune(db: Db, now: Date): Promise<NightlyReport['pruned']> {
  * the day each was last done (stalest first), then id. A pass starts with `cursor` null: it first catches up on order statuses the till's hook missed
  * (reconcileAppOrders: the bridge's 45-minute auto-cancel), and prunes old rate-limit events, sign-in challenges and
  * sessions (expired or signed out 30+ days ago). Then, per customer (one transaction each): levels (up as far as the
- * orders reach, down at most one a night, only while levels are on), lapses of credit that has ended, and the expiry
- * reminders due since `since`. Each customer is gone through once per Karachi day (rw_customers.nightly_on), so a
+ * orders reach, down at most one a night, only while levels are on), lapses of credit that has ended, the birthday
+ * gift (on the birthday, or a later night of its window if one was missed), and the expiry reminders due since `since`. Each customer is gone through once per Karachi day (rw_customers.nightly_on), so a
  * pass cut short by a time limit goes on where it stopped on the next call or the next cron tick, and running it twice
  * in a night changes nothing. Call again with `nextCursor` until it is null (or use runNightlyBatches).
  */
@@ -118,6 +123,7 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
     levelChanges: [],
     lapses: 0,
     lapsedCents: 0,
+    birthdays: 0,
     reminders: [],
     pruned: { rateLimitEvents: 0, challenges: 0, sessions: 0 },
     failed: [],
@@ -156,6 +162,7 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
           levelChanges: [] as NightlyReport['levelChanges'],
           lapses: 0,
           lapsedCents: 0,
+          birthdays: 0,
           reminders: [] as NightlyReport['reminders'],
         };
         const wallet = await loadWallet(tx, customer.id, now, branchSettings);
@@ -179,6 +186,25 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
           }
         }
 
+        // The birthday gift: the only thing that pays it. Keyed by phone and window, so a re-run, a catch-up night or a
+        // new account on the same phone can never pay one window twice; the 365-day rule reads every account's ledger.
+        if (branchSettings.rewardsEnabled && branchSettings.spendEnabled && branchSettings.birthdayEnabled && customer.birthday !== null) {
+          const check = await birthdayGiftCheck({
+            birthday: customer.birthday,
+            setAt: customer.birthdaySetAt,
+            isStaff: customer.isStaff,
+            now,
+            settings: branchSettings,
+            lastGiftOn: await lastBirthdayGiftOn(tx, customer.phoneHash),
+            deliveredOrdersBefore: (at) => deliveredAppOrdersBefore(tx, customer.id, at),
+          });
+          if (check.give) {
+            const key = `birthday:${customer.phoneHash}:${check.window.startsOn}`;
+            const paid = await appendLedger(tx, customer.id, [{ key, entry: birthdayGrant(check.window, now, branchSettings) }]);
+            if (paid.has(key)) part.birthdays += 1;
+          }
+        }
+
         const phone = customer.phone;
         for (const reminder of remindersDue({ entries: wallet.entries, since, now, activityExpiry: wallet.activity.expiresAt, settings: branchSettings })) {
           part.reminders.push({ ...reminder, customerId: customer.id, phone });
@@ -191,6 +217,7 @@ export async function runNightly(db: Db, now: Date, options: NightlyOptions = {}
         out.levelChanges.push(...kept.levelChanges);
         out.lapses += kept.lapses;
         out.lapsedCents += kept.lapsedCents;
+        out.birthdays += kept.birthdays;
         out.reminders.push(...kept.reminders);
       }
     } catch (e) {
@@ -228,6 +255,7 @@ export async function runNightlyBatches(
     levelChanges: [],
     lapses: 0,
     lapsedCents: 0,
+    birthdays: 0,
     reminders: [],
     pruned: { rateLimitEvents: 0, challenges: 0, sessions: 0 },
     failed: [],
@@ -243,6 +271,7 @@ export async function runNightlyBatches(
     total.levelChanges.push(...batch.levelChanges);
     total.lapses += batch.lapses;
     total.lapsedCents += batch.lapsedCents;
+    total.birthdays += batch.birthdays;
     total.reminders.push(...batch.reminders);
     total.pruned = {
       rateLimitEvents: total.pruned.rateLimitEvents + batch.pruned.rateLimitEvents,

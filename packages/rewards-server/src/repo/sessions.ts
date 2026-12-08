@@ -65,7 +65,8 @@ export async function requireSession(ctx: HandlerContext): Promise<Session> {
   if (token === null || token.length < 16 || token.length > 512) fail('unauthorized', 'Sign in again');
   const rows = await ctx.db.query(
     `SELECT s.id AS session_id, s.role, s.device_hash, s.ip_hash, c.id, c.phone, c.phone_hash, c.name, c.level,
-            c.level_checked_on::text AS level_checked_on, c.is_staff, c.referral_code, c.created_at, c.deleted_at
+            c.level_checked_on::text AS level_checked_on, c.is_staff, c.referral_code, c.created_at, c.deleted_at,
+            c.birth_day, c.birth_month, c.birthday_set_at, c.profession
        FROM rw_sessions s JOIN rw_customers c ON c.id = s.customer_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > $2 AND c.deleted_at IS NULL`,
     [await sha256Hex(token), ctx.now],

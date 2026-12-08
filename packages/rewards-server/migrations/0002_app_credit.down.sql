@@ -1,3 +1,4 @@
+-- Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 -- Cheese O'Clock rewards app: undo 0002_app_credit.sql. Drops web_orders.app_credit_cents and store_status.app_credit.
 --
 -- !! ONLY before any app order has spent Cheese Cash, and only while NO website that reads these columns is live: the

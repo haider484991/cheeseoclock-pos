@@ -1,7 +1,7 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import { z } from 'zod';
 import { BUDGET_KEYS, RewardSettingsSchema, SettingsPatchSchema } from '../settings';
-import { BpsSchema, CentsSchema, CountSchema, IdSchema, IsoDateTimeSchema, MonthKeySchema } from './common';
+import { BpsSchema, CentsSchema, CountSchema, DayKeySchema, IdSchema, IsoDateTimeSchema, MonthKeySchema } from './common';
 
 export const BudgetLineSchema = z.object({
   key: z.enum(BUDGET_KEYS),
@@ -35,6 +35,13 @@ export const OwnerSummaryResponseSchema = z.object({
   guard: z.object({ marginFloorBps: BpsSchema, trimmedOrdersToday: CountSchema }),
   settings: RewardSettingsSchema,
   heldCount: CountSchema,
+  /**
+   * Birthday gifts this month. They count inside the Cashback budget line (no budget key of their own); this shows
+   * their cost on its own line. Defaults: a server from before the birthday gift sends nothing.
+   */
+  birthday: z.object({ givenCents: CentsSchema, count: CountSchema }).default({ givenCents: 0, count: 0 }),
+  /** The newest night the nightly job ran (it alone pays birthday gifts); null before its first run. */
+  nightlyLastOn: DayKeySchema.nullable().default(null),
 });
 export type OwnerSummaryResponse = z.infer<typeof OwnerSummaryResponseSchema>;
 

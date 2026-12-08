@@ -19,11 +19,22 @@ export const HISTORY_TYPES = [
 export const HistoryTypeSchema = z.enum(HISTORY_TYPES);
 export type HistoryType = z.infer<typeof HistoryTypeSchema>;
 
+/**
+ * Extra meaning on a line whose type an older app already knows. An older app drops it and shows the type: a birthday
+ * gift goes out as `correction` + `birthday`, so builds from before it show "Shop correction" and never fail to parse.
+ */
+export const HISTORY_TAGS = ['birthday'] as const;
+export const HistoryTagSchema = z.enum(HISTORY_TAGS);
+export type HistoryTag = z.infer<typeof HistoryTagSchema>;
+
 export const HistoryEntrySchema = z.object({
   id: IdSchema,
   /** The date shown: when it was earned, delivered, spent or ended. */
   at: IsoDateTimeSchema,
-  type: HistoryTypeSchema,
+  /** From this build on, a type added later never breaks parsing: it reads as a correction. */
+  type: HistoryTypeSchema.catch('correction'),
+  /** Missing or unknown -> null. */
+  tag: HistoryTagSchema.nullable().catch(null),
   /** + earned, - spent or ended. */
   amountCents: SignedCentsSchema,
   /** available = credit still held; done = used up, ended, or a spend, an end or a fix. */

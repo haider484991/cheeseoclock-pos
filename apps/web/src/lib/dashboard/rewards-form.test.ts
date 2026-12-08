@@ -2,13 +2,16 @@
  * The dashboard's rewards settings form in plain words (lib/dashboard/rewards-form.ts): every setting the rewards
  * server keeps has one box, the boxes read and write whole paisa and basis points (never a float), Spin & Win stays
  * locked (spending and the credit switches are the owner's: phase 2), a save sends only what changed, the history reads
- * in words, and the levels carry the shop's menu names.
+ * in words, and the levels carry the shop's menu names. The birthday gift (onboarding spec 3.4): its switch needs Spend
+ * on, its amount's help line is worked out from the Spend settings, and the nightly job's status line turns red once
+ * the job has stopped.
  */
-import { DEFAULT_SETTINGS, REWARD_SWITCHES, SAFE_FALLBACK_SETTINGS, type RewardSettings } from '@cheeseoclock/rewards-shared';
+import { DEFAULT_SETTINGS, REWARD_SWITCHES, SAFE_FALLBACK_SETTINGS, addDays, dayKey, type RewardSettings } from '@cheeseoclock/rewards-shared';
 import { describe, expect, it } from 'vitest';
 import {
   ACTION_WORD,
   ALL_FIELDS,
+  CREDIT_SWITCHES,
   LEVEL_WORD,
   LOCKED_SWITCHES,
   NEEDS_SPEND,
@@ -19,19 +22,23 @@ import {
   SPIN_NEEDS_SPEND,
   SPIN_TILL_WAITING,
   actorWord,
+  birthdayUseNote,
   bpsToPercentText,
   centsToRupeesText,
+  dayKeyWords,
   describeChange,
   fieldText,
   formatValue,
   levelWords,
   lockedReason,
+  nightlyNote,
   parseField,
   pathKey,
   percentToBps,
   rupeesToCents,
   settingsPatch,
   spendNote,
+  spendWaits,
   spinNote,
   turnsRewardsOn,
   valueAt,
@@ -73,8 +80,8 @@ describe('every setting has one box', () => {
   });
 });
 
-describe('locked: Spin & Win only (a lawyer first)', () => {
-  it('the spin switch and every spin number are locked with the lawyer note', () => {
+describe('locked: Spin & Win only (where REWARDS_SPIN_CLEARED is not set)', () => {
+  it('the spin switch and every spin number are locked with the lock note', () => {
     expect(lockedReason(field('spinEnabled'))).toBe(SPIN_LOCKED);
     const spin = SETTING_GROUPS.find((g) => g.id === 'spin');
     expect(spin?.locked).toBe(SPIN_LOCKED);
@@ -92,11 +99,11 @@ describe('locked: Spin & Win only (a lawyer first)', () => {
 
   it('phase 2 (APP CREDIT): spending and the credit-giving switches are the owner’s; only Spin stays locked', () => {
     expect(Object.keys(LOCKED_SWITCHES)).toEqual(['spinEnabled']);
-    for (const key of ['spendEnabled', 'welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'rewardsEnabled', 'levelsEnabled']) {
+    for (const key of ['spendEnabled', 'welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled', 'rewardsEnabled', 'levelsEnabled']) {
       expect(lockedReason(field(key)), key).toBeNull();
     }
     // The credit switches say they need Spend on (the rewards server refuses them otherwise).
-    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled']) expect(field(key).help, key).toBe(NEEDS_SPEND);
+    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled']) expect(field(key).help, key).toBe(NEEDS_SPEND);
   });
 
   it('the Spend switch says whether the till that last beat bills Cheese Cash', () => {
@@ -111,6 +118,84 @@ describe('locked: Spin & Win only (a lawyer first)', () => {
     expect(spinNote(true, false)).toBe(SPIN_NEEDS_SPEND);
     expect(spinNote(true, true)).toBeNull();
     expect(SPIN_TILL_WAITING).toMatch(/till puts Cheese Cash on the bill/);
+  });
+});
+
+describe('the birthday gift (onboarding spec 3.4)', () => {
+  it('its switch sits after the sorry credit and needs Spend on; its group follows Late deliveries', () => {
+    const switches = SETTING_GROUPS.find((g) => g.id === 'switches')?.fields.map((f) => pathKey(f.path)) ?? [];
+    expect(switches.indexOf('birthdayEnabled')).toBe(switches.indexOf('lateApologyEnabled') + 1);
+    expect(field('birthdayEnabled')).toMatchObject({ label: 'Birthday gift', kind: 'switch', help: NEEDS_SPEND });
+    const ids = SETTING_GROUPS.map((g) => g.id);
+    expect(ids.indexOf('birthday')).toBe(ids.indexOf('late') + 1);
+    const group = SETTING_GROUPS.find((g) => g.id === 'birthday');
+    expect(group?.title).toBe('Birthday gift');
+    expect(group?.locked).toBeUndefined();
+    expect(group?.fields.map((f) => pathKey(f.path))).toEqual(['birthdayCreditCents', 'birthdayValidDays']);
+    expect(field('birthdayCreditCents')).toMatchObject({ label: 'Birthday gift', kind: 'rupees' });
+    expect(field('birthdayValidDays')).toMatchObject({ label: 'Birthday gift lasts', kind: 'days', help: 'shop nights, from the birthday' });
+  });
+
+  it('the three new settings each have one box, and their numbers read back exactly', () => {
+    for (const key of ['birthdayEnabled', 'birthdayCreditCents', 'birthdayValidDays']) expect(ALL_FIELDS.filter((f) => pathKey(f.path) === key), key).toHaveLength(1);
+    expect(parseField(field('birthdayCreditCents'), fieldText(field('birthdayCreditCents'), 20_000))).toEqual({ value: 20_000 });
+    expect(parseField(field('birthdayValidDays'), fieldText(field('birthdayValidDays'), 7))).toEqual({ value: 7 });
+    expect(describeChange('birthdayCreditCents', 20_000, 30_000)).toEqual(['Birthday gift: Rs 200 → Rs 300']);
+    expect(describeChange('birthdayEnabled', false, true)).toEqual(['Birthday gift: Off → On']);
+  });
+
+  it('the amount’s help says what one smallest spending order can use, from the Spend settings (never typed)', () => {
+    expect(field('birthdayCreditCents').liveHelp).toBe(birthdayUseNote);
+    expect(birthdayUseNote(DEFAULT_SETTINGS)).toBe('A Rs 1,000 order can use up to Rs 200 of it');
+    expect(birthdayUseNote({ spendMinEligibleCents: 150_000, spendCapBps: 2000 })).toBe('A Rs 1,500 order can use up to Rs 300 of it');
+    // The quote's cap is whole rupees, rounded down: 20% of Rs 1,000.50 is still Rs 200.
+    expect(birthdayUseNote({ spendMinEligibleCents: 100_050, spendCapBps: 2000 })).toBe('A Rs 1,000.50 order can use up to Rs 200 of it');
+  });
+
+  it('the credit switches wait for Spend: greyed out while it is off in the form, free once it is on', () => {
+    expect([...CREDIT_SWITCHES].sort()).toEqual(['birthdayEnabled', 'lateApologyEnabled', 'referEnabled', 'welcomeEnabled']);
+    for (const key of CREDIT_SWITCHES) {
+      expect(spendWaits(field(key), false), key).toBe(true);
+      expect(spendWaits(field(key), true), key).toBe(false);
+    }
+    for (const key of ['rewardsEnabled', 'spendEnabled', 'levelsEnabled', 'spinEnabled', 'birthdayCreditCents', 'welcomeCreditCents']) {
+      expect(spendWaits(field(key), false), key).toBe(false);
+    }
+  });
+});
+
+describe('the nightly job’s status line (it alone pays birthday gifts)', () => {
+  // 14:00 in Karachi on 10 Dec 2026.
+  const now = new Date('2026-12-10T09:00:00Z');
+
+  it('ran last night or the night before: a plain line with the day', () => {
+    expect(nightlyNote('2026-12-10', now)).toEqual({ text: 'Nightly job last ran: 10 Dec', stale: false });
+    expect(nightlyNote('2026-12-09', now)).toEqual({ text: 'Nightly job last ran: 9 Dec', stale: false });
+  });
+
+  it('older than yesterday in Karachi, or never: red, saying since when', () => {
+    expect(nightlyNote('2026-12-08', now)).toEqual({ text: 'Birthday gifts are paid by the nightly job. It has not run since 8 Dec.', stale: true });
+    expect(nightlyNote('2026-12-06', now).text).toBe('Birthday gifts are paid by the nightly job. It has not run since 6 Dec.');
+    expect(nightlyNote(null, now)).toEqual({ text: 'Birthday gifts are paid by the nightly job. It has not run yet.', stale: true });
+  });
+
+  it('“yesterday” turns at Karachi midnight (19:00 UTC), not UTC midnight', () => {
+    expect(nightlyNote('2026-12-08', new Date('2026-12-09T18:59:59Z')).stale).toBe(false);
+    expect(nightlyNote('2026-12-08', new Date('2026-12-09T19:00:00Z')).stale).toBe(true);
+  });
+
+  it('agrees with the rewards server’s own Karachi days at any hour', () => {
+    for (let h = 0; h < 48; h += 1) {
+      const at = new Date(Date.UTC(2026, 11, 31, h, 30));
+      expect(nightlyNote(dayKey(addDays(at, -1)), at).stale, at.toISOString()).toBe(false);
+      expect(nightlyNote(dayKey(addDays(at, -2)), at).stale, at.toISOString()).toBe(true);
+    }
+  });
+
+  it('days in words, with the year only where asked', () => {
+    expect(dayKeyWords('2026-12-09')).toBe('9 Dec');
+    expect(dayKeyWords('2027-08-14', true)).toBe('14 Aug 2027');
+    expect(dayKeyWords('not a day')).toBe('not a day');
   });
 });
 

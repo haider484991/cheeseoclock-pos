@@ -11,21 +11,27 @@ import {
   DEFAULT_SETTINGS,
   maskPhone,
   normalizePkMobile,
+  PROFESSIONS,
+  type Birthday,
+  type BirthdayNext,
   type Level,
   type OwnerAction,
   type OwnerActResponse,
   type OwnerQueueResponse,
   type OwnerSettingsResponse,
   type OwnerSummaryResponse,
+  type Profession,
+  type ProfessionCounts,
   type RewardSettings,
 } from '@cheeseoclock/rewards-shared';
 
 import { actorText, checkedDashboardOwner } from './actor';
 import type { ServerConfig } from './config';
 import type { DashboardOwner } from './context';
-import { dateOrNull, int, type Db } from './db';
+import { dateOrNull, int, textOrNull, type Db } from './db';
 
 import { fail } from './errors';
+import { profileOf } from './handlers/account';
 import { actOnQueueFor, patchSettingsFor, queueFor, summaryFor, type OwnerScope } from './handlers/owner';
 import { readAdminLog, writeAdminLog, type AdminLogEntry } from './repo/admin-log';
 import { customerById, lockCustomerRow, type Customer } from './repo/customers';
@@ -73,6 +79,11 @@ export interface AdminCustomer {
   wallet: { availableCents: number; pendingCents: number };
   deliveredOrders: number;
   lastDeliveredAt: string | null;
+  /** Read-only, so a WhatsApp question can be answered ("Birthday 14 Aug · next gift 14 Aug 2027"). */
+  birthday: Birthday | null;
+  /** Null with no birthday or with the gift off. */
+  birthdayNext: BirthdayNext | null;
+  profession: Profession | null;
 }
 
 export interface AdminItemCost {
@@ -111,7 +122,8 @@ export async function adminGetSettings(ctx: AdminContext): Promise<AdminSettings
 
 /**
  * Saves any subset of the settings (checked whole, cross-field rules too) with a history row: the dashboard login and
- * the owner's reason (required, 1-200 characters). Spin & Win needs a lawyer's opinion first: the form keeps it off.
+ * the owner's reason (required, 1-200 characters). Spin & Win unlocks only where the Worker sets spinCleared (the owner
+ * accepted it on 8 Dec 2026; whether it needs an 18+ line is still open for the owner).
  */
 export async function adminPatchSettings(ctx: AdminContext, patch: unknown, reason: string): Promise<OwnerSettingsResponse> {
   const { scope, actor } = await begin(ctx);
@@ -155,6 +167,7 @@ async function customerView(db: Db, customer: Customer, now: Date, config: Serve
     [customer.id],
   );
   const last = dateOrNull(orders[0]?.last);
+  const profile = await profileOf(db, customer, settings, now);
   return {
     id: customer.id,
     name: customer.name,
@@ -165,7 +178,28 @@ async function customerView(db: Db, customer: Customer, now: Date, config: Serve
     wallet: { availableCents: bal.availableCents, pendingCents: bal.pendingCents },
     deliveredOrders: int(orders[0]?.n ?? 0),
     lastDeliveredAt: last?.toISOString() ?? null,
+    birthday: profile.birthday,
+    birthdayNext: profile.birthdayNext,
+    profession: profile.profession,
   };
+}
+
+/**
+ * "What do you do?" counted over live, non-staff accounts, with those who never answered. Counts only: the answers are
+ * never used to pick offers per customer (the app's "Helps us plan deals" line).
+ */
+export async function adminProfessionCounts(ctx: AdminContext): Promise<ProfessionCounts> {
+  const { scope } = await begin(ctx);
+  const rows = await scope.db.query<{ profession: unknown; n: unknown }>(
+    `SELECT profession, count(*)::int AS n FROM rw_customers WHERE deleted_at IS NULL AND NOT is_staff GROUP BY profession`,
+  );
+  const counts: ProfessionCounts = { student: 0, job: 0, business: 0, freelance: 0, homemaker: 0, other: 0, notAnswered: 0 };
+  for (const row of rows) {
+    const answer = PROFESSIONS.find((p) => p === textOrNull(row.profession));
+    if (answer === undefined) counts.notAnswered += int(row.n);
+    else counts[answer] += int(row.n);
+  }
+  return counts;
 }
 
 /** A customer by phone (any common form: "0300 1234567", "+92 300 ..."): null when no account has it. */

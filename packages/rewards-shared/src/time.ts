@@ -124,6 +124,37 @@ export function nextOpeningAt(now: Date): Date {
   return karachiTime(p.year, p.month, p.day, SHOP_OPEN_HOUR);
 }
 
+/**
+ * The shop day (13:00 to 01:00) of the last moment before `endsAt`: the last night credit ending then can be used.
+ * Credit ending at 03:00 on 21 Aug was last usable on the night of 20 Aug, so screens say "20 Aug", never a day the
+ * credit is already gone.
+ */
+export function lastShopDayKey(endsAt: Date): string {
+  const t = new Date(endsAt.getTime() - MINUTE_MS);
+  return karachiParts(t).hour >= SHOP_OPEN_HOUR ? dayKey(t) : dayKey(addDays(t, -1));
+}
+
+/** The parts of a "YYYY-MM-DD" day key. Throws a RangeError on anything else. */
+export function parseDayKey(key: string): { year: number; month: number; day: number } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  const [year, month, day] = m === null ? [] : [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (year === undefined || month === undefined || day === undefined || dayKey(karachiTime(year, month, day)) !== key) {
+    throw new RangeError(`Bad day key: ${key}`);
+  }
+  return { year, month, day };
+}
+
+/** Karachi midnight that starts a "YYYY-MM-DD" day, so a day key can go through the Date formatters. */
+export function dayKeyStart(key: string): Date {
+  const { year, month, day } = parseDayKey(key);
+  return karachiTime(year, month, day);
+}
+
+/** Whole calendar days from one day key to another ("2027-08-14" to "2028-08-14" is 366). Negative when `to` is earlier. */
+export function karachiDaysBetween(from: string, to: string): number {
+  return Math.round((dayKeyStart(to).getTime() - dayKeyStart(from).getTime()) / DAY_MS);
+}
+
 /** "2 Dec" in Karachi time. */
 export function formatDayMonth(at: Date): string {
   const p = karachiParts(at);

@@ -47,6 +47,9 @@ export async function loadForOwner<T>(user: DashUser, load: (ctx: AdminContext) 
   }
 }
 
+/** The "What do you do?" answers counted over live, non-staff accounts (onboarding spec 4.3), for the customers page. */
+export { adminProfessionCounts } from '@cheeseoclock/rewards-server';
+
 /** The dashboard logins' names by id (removed ones too: the history names who made an old change). */
 export async function dashLoginNames(): Promise<Map<string, string>> {
   try {

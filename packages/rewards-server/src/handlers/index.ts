@@ -5,7 +5,7 @@ import type { EndpointInput, HandlerContext, ServerLogEvent } from '../context';
 import { HandlerError, safeError, toErrorResponse } from '../errors';
 import { gatedDb, REQUIRED_SCHEMA_VERSION } from '../schema';
 
-import { deleteAddress, deleteMe, me, saveAddress } from './account';
+import { deleteAddress, deleteMe, me, saveAddress, updateProfile } from './account';
 import { authCheck, authSignOut, authSmsSend, authSmsVerify, authStart } from './auth';
 import { placeOrder, quote } from './checkout';
 import { appConfig } from './config';
@@ -28,6 +28,7 @@ export const HANDLERS: { [N in EndpointName]: Handler<N> } = {
   authSignOut,
   deleteMe,
   me,
+  updateProfile,
   saveAddress,
   deleteAddress,
   menu,

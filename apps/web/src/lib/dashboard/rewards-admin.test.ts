@@ -430,10 +430,18 @@ describe('the pages', () => {
     ]);
     const words: Record<string, string[]> = {
       overview: ['Rewards are off. Turn them on after you approve the rates.', 'This month’s cost', 'Cheese Cash customers hold', 'Held for you'],
-      settings: ['Rewards settings', 'Spin & Win stays off until a lawyer has checked it.', 'Why (kept in the history)', 'Save changes'],
+      settings: [
+        'Rewards settings',
+        'Spin & Win is locked on this server.',
+        'Why (kept in the history)',
+        'Save changes',
+        // No customer has been through the nightly job here, so the Birthday gift group's line is the red one.
+        'Birthday gifts are paid by the nightly job. It has not run yet.',
+      ],
       history: ['Rewards history', 'No changes yet'],
       queue: ['Shares a phone with another account'],
-      customers: ['Customers'],
+      // The one live, non-staff account here never answered "What do you do?".
+      customers: ['Customers', 'Work: Student 0 · Job 0 · Business 0 · Freelance 0 · Homemaker 0 · Other 0 · Not answered 1'],
       costs: ['Test Pizza', 'Food costs'],
     };
     for (const [name, mod] of PAGES) {
@@ -443,6 +451,12 @@ describe('the pages', () => {
       expect(html, name).toContain('href="/dashboard/rewards"');
       expect(seen, name).not.toContain(PHONE);
     }
+    // Spend is off in these settings, so the credit switches (the birthday gift's included) are greyed out.
+    const settings = await page(settingsPage, owner.token);
+    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled']) {
+      expect(settings, key).toMatch(new RegExp(`<input id="rw-${key}"[^>]*disabled=""`));
+    }
+    expect(settings).not.toMatch(/<input id="rw-spendEnabled"[^>]*disabled=""/);
     const costs = text(await page(costsPage, owner.token));
     expect(costs).not.toContain('Hidden Pizza');
     const more = await page(morePage as never, owner.token);
@@ -454,7 +468,7 @@ describe('the pages', () => {
     vi.stubEnv('REWARDS_HASH_SECRET', '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const [name, mod] of PAGES) {
-      if (name === 'customers') continue; // loads nothing until a search
+      if (name === 'customers') continue; // the finder loads nothing until a search, and the work line just stays out
       expect(text(await page(mod, owner.token, propsFor(name))), name).toContain(REWARDS_NOT_READY);
     }
     vi.mocked(console.error).mockRestore();

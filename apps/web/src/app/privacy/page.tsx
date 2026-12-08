@@ -14,6 +14,10 @@ import { getShopFacts, requireStoredFacts } from '@/lib/site-facts';
  *
  * 6 Dec 2026 (launch decision D10): #app covers the shop's Android app — the WhatsApp sign-in message, what it
  * keeps and where, and deleting the account (/delete-account has the steps). The operator named above is unchanged.
+ *
+ * 8 Dec 2026 (onboarding spec 5.2): #app says what "About you" keeps (the name in English letters, and if given the
+ * birthday's day and month and the kind of work), why, who sees it and how to change or remove it; the app is for
+ * people 18 and over, matching its Google Play target age.
  */
 export const dynamic = 'force-static';
 
@@ -23,6 +27,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 };
 
+// Still 6 December: move it to the day the 8 Dec lines (About you, 18 and over) go live, with lib/app-pages.test.ts.
 const UPDATED = '6 December 2026';
 
 export default async function PrivacyPage() {
@@ -147,6 +152,15 @@ export default async function PrivacyPage() {
             (hashed) id of the app on your phone and of your internet address, to limit sign-in tries and to give each
             welcome gift only once.
           </li>
+          {/* OWNER-CHECK: new 2026-12-08 */}
+          <li>
+            <strong className="text-cream">About you:</strong> your name, in English letters, as we print it on your
+            orders. If you choose to add them, your birthday (day and month only, never the year) for the birthday gift,
+            and the kind of work you do. We only count how many customers do each kind of work, so we can plan deals:
+            nobody is shown offers based on their answer. Only {name} sees these; they are not shared with Meta, Google or
+            anyone else. You can change your name, birthday or work, or remove the birthday or work, any time in Account.
+            They stay until you remove them or delete your account.
+          </li>
           <li>
             <strong className="text-cream">On your phone:</strong> the app keeps its sign-in key in Android’s secure storage,
             its own install id, and your language and light or dark choice.
@@ -164,12 +178,15 @@ export default async function PrivacyPage() {
             tracking, and never asks where you are.
           </li>
         </ul>
+        {/* OWNER-CHECK: new 2026-12-08 (birthday and work go; the date of a birthday gift stays in the ledger with the
+            scrambled number, because the one-gift-in-365-days rule reads it, so the policy has to say so) */}
         <p>
-          To delete your account, open the app and go to Account, then Delete account. Your number, name, invite code,
-          saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep your order
-          records, with the name, number and address on them, for the shop’s sales and tax records; your Cheese Cash
-          history, with no number or name on it; and a scrambled copy of your number, so a welcome gift is only ever given
-          once. Copies in our nightly backups are deleted within 30 days. No app? Call us on{' '}
+          To delete your account, open the app and go to Account, then Delete account. Your number, name, birthday, work,
+          invite code, saved addresses and sign-ins are deleted straight away, and any Cheese Cash left is lost. We keep
+          your order records, with the name, number and address on them, for the shop’s sales and tax records; your Cheese
+          Cash history, with no number or name on it; and a scrambled copy of your number and the date of any birthday
+          gift, so a welcome gift is only ever given once and a birthday gift at most once a year. Copies in our nightly
+          backups are deleted within 30 days. No app? Call us on{' '}
           <a href={CALL_ONLY_LINE.tel} className="text-cheese underline underline-offset-4">{CALL_ONLY_LINE.display}</a> or
           email{' '}
           <a href={`mailto:${BUSINESS.email}`} className="text-cheese underline underline-offset-4">{BUSINESS.email}</a>. The
@@ -178,7 +195,8 @@ export default async function PrivacyPage() {
         </p>
 
         <h2>Children</h2>
-        <p>The site and the app aren’t meant for children under 13, and we don’t knowingly collect their details.</p>
+        {/* OWNER-CHECK: new 2026-12-08 (owner decision 6: the app's Google Play target age is 18+) */}
+        <p>The app is for people 18 and over. The site isn’t meant for children under 13, and we don’t knowingly collect their details.</p>
 
         <h2>Changes</h2>
         <p>If this policy changes, this page will say so and show the new date at the top.</p>

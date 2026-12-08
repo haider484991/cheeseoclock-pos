@@ -19,6 +19,9 @@ function lotType(e: LedgerEntry): HistoryType {
       return 'streak_reward';
     case 'owner':
       return 'correction';
+    // A type every app build knows; the line's `tag` tells the new build it is the birthday gift.
+    case 'birthday':
+      return 'correction';
     case 'order':
     case undefined:
       break;
@@ -57,6 +60,7 @@ export function historyEntries(entries: readonly LedgerEntry[], now: Date, activ
         id: e.id,
         at: (e.kind === 'earn_pending' ? (releasedAt.get(e.id) ?? e.createdAt) : e.createdAt).toISOString(),
         type: lotType(e),
+        tag: e.refs.reason === 'birthday' ? 'birthday' : null,
         amountCents: e.amountCents,
         status: lot.status === 'available' ? 'available' : 'done',
         friendName: e.refs.friendName ?? null,
@@ -77,6 +81,7 @@ export function historyEntries(entries: readonly LedgerEntry[], now: Date, activ
         id: e.id,
         at: e.createdAt.toISOString(),
         type,
+        tag: null,
         amountCents: e.amountCents,
         status: 'done',
         friendName: null,

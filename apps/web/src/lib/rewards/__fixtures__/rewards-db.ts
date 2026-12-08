@@ -4,8 +4,8 @@ import type { PublishedMenu } from '@cheeseoclock/shared-types';
 
 /**
  * Test databases for lib/rewards: PGlite (in memory) shaped like the live one. The role cheeseoclock_web exists and
- * owns the website's tables (db/schema.sql), so the rewards migration (packages/rewards-server/migrations/0001_rewards.sql)
- * runs unedited, its SET ROLE and role guard included. Tests then query as the superuser.
+ * owns the website's tables (db/schema.sql), so the rewards migrations (packages/rewards-server/migrations/000*.sql)
+ * run unedited, their SET ROLE and role guard included. Tests then query as the superuser.
  */
 
 const SITE_SCHEMA = () => readFileSync(new URL('../../../../db/schema.sql', import.meta.url), 'utf8');
@@ -14,6 +14,9 @@ export const REWARDS_MIGRATION = () =>
 /** Phase 2 (APP CREDIT): web_orders.app_credit_cents and store_status.app_credit, schema version 2. */
 export const APP_CREDIT_MIGRATION = () =>
   readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0002_app_credit.sql', import.meta.url), 'utf8');
+/** About you and the birthday gift: rw_customers' birthday and work columns, schema version 3 (what the code needs). */
+export const PROFILE_MIGRATION = () =>
+  readFileSync(new URL('../../../../../../packages/rewards-server/migrations/0003_profile.sql', import.meta.url), 'utf8');
 
 export async function siteDb(options: { rewards: boolean }): Promise<PGlite> {
   const pg = new PGlite();
@@ -22,6 +25,7 @@ export async function siteDb(options: { rewards: boolean }): Promise<PGlite> {
   if (options.rewards) {
     await pg.exec(REWARDS_MIGRATION());
     await pg.exec(APP_CREDIT_MIGRATION());
+    await pg.exec(PROFILE_MIGRATION());
   }
   return pg;
 }

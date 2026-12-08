@@ -26,6 +26,11 @@ export interface LedgerRefs {
   prizeKind?: string;
   /** The inviter's share rate on a friend's order, for the history line ("your 3%"). */
   shareBps?: number;
+  /**
+   * Birthday gifts: the start date ("YYYY-MM-DD") of the window it was paid for. The one-gift-in-365-days rule reads
+   * it back from the ledger, so changing the saved birthday can never earn a second gift.
+   */
+  birthdayOn?: string;
   note?: string;
 }
 

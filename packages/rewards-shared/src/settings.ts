@@ -54,11 +54,17 @@ const settingsShape = {
   spendEnabled: z.boolean(),
   welcomeEnabled: z.boolean(),
   referEnabled: z.boolean(),
-  /** OFF until a lawyer's opinion. */
+  /**
+   * The owner accepted Spin & Win on 8 Dec 2026 without a lawyer's opinion (launch decision D4): the server unlocks
+   * this switch only with `spinCleared`, and customers see Spin only while Cheese Cash can be spent (flagsOf). Whether
+   * it needs an 18+ line, and in what words, is still open for the owner.
+   */
   spinEnabled: z.boolean(),
   /** Phase 2. */
   levelsEnabled: z.boolean(),
   lateApologyEnabled: z.boolean(),
+  /** Cheese Cash on the customer's birthday (cashback bucket, its own end date). Needs Spend on (D2). */
+  birthdayEnabled: z.boolean(),
 
   /** Karachi calendar date the app launches: the welcome is open to everyone for `welcomeOpenDays` after it. */
   launchDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -125,6 +131,11 @@ const settingsShape = {
 
   lateApologyCents: cents,
   lateApologyMinutes: z.int().min(1).max(600),
+
+  /** The birthday gift. Paid by the nightly job on the birthday; usable under the normal spend rules. */
+  birthdayCreditCents: cents,
+  /** Shop nights the birthday gift lasts; the birthday is the first. */
+  birthdayValidDays: z.int().min(1).max(31),
 };
 
 const SettingsObjectSchema = z.strictObject(settingsShape);
@@ -166,6 +177,8 @@ export const DEFAULT_SETTINGS: RewardSettings = {
   spinEnabled: false,
   levelsEnabled: false,
   lateApologyEnabled: false,
+  // Off here too, like the sorry credit: the owner switches it on once the checklist is done; tests turn it on.
+  birthdayEnabled: false,
 
   // OWNER-CHECK: launch date not set yet; a placeholder the owner replaces.
   launchDate: '2027-01-01',
@@ -227,6 +240,11 @@ export const DEFAULT_SETTINGS: RewardSettings = {
 
   lateApologyCents: 10_000,
   lateApologyMinutes: 20,
+
+  // OWNER-CHECK: Rs 200 = 20% of the Rs 1,000 minimum, so one minimum order can use all of it (2026-12-08).
+  birthdayCreditCents: 20_000,
+  // OWNER-CHECK: 7 shop nights from the birthday (2026-12-08).
+  birthdayValidDays: 7,
 };
 
 /** Every on/off switch in the settings. Each one is OFF in SAFE_FALLBACK_SETTINGS and in the migration's seed row. */
@@ -238,14 +256,16 @@ export const REWARD_SWITCHES = [
   'spinEnabled',
   'levelsEnabled',
   'lateApologyEnabled',
+  'birthdayEnabled',
 ] as const satisfies readonly (keyof RewardSettings)[];
 export type RewardSwitch = (typeof REWARD_SWITCHES)[number];
 
 /**
  * Fail closed (launch decision D4): what the server runs with when a branch has no settings row (a fresh database),
  * and what a stored row is read over (a setting added in code later starts here, so a new switch starts OFF).
- * Every switch is OFF: no cashback, no welcome, no referral pay, no spending, no Spin & Win, until the owner approves
- * the rates and switches rewards on in the website admin. The numbers are the plan's proposals, inert while off.
+ * Every switch is OFF: no cashback, no welcome, no referral pay, no spending, no Spin & Win, no birthday gift, until the
+ * owner approves the rates and switches rewards on in the website admin. The numbers are the plan's proposals, inert
+ * while off.
  */
 export const SAFE_FALLBACK_SETTINGS: RewardSettings = {
   ...DEFAULT_SETTINGS,
@@ -256,6 +276,7 @@ export const SAFE_FALLBACK_SETTINGS: RewardSettings = {
   spinEnabled: false,
   levelsEnabled: false,
   lateApologyEnabled: false,
+  birthdayEnabled: false,
 };
 
 /** Merge a patch and re-check the whole object (cross-field rules included). Throws a ZodError when invalid. */

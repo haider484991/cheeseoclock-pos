@@ -54,28 +54,43 @@ async function appFoodSales(db: Db, branchId: string, from: Date, to: Date): Pro
   return int(rows[0]?.total ?? 0);
 }
 
+/** What the budget lines used, and the birthday gifts among them (inside the Cashback line, shown on their own). */
+interface BudgetUsed {
+  used: Record<BudgetKey, number>;
+  birthday: { givenCents: number; count: number };
+}
+
 /**
  * Rewards given in [from, to) per budget line: every lot created (pending cashback included), less what reversals
- * and corrections took back. Spending or expiry gives no budget back.
+ * and corrections took back. Spending or expiry gives no budget back. Birthday gifts are cashback-bucket grants: they
+ * count in the Cashback line (no budget key of their own) and are also summed apart, so the owner sees their cost.
  */
-async function budgetUsed(db: Db, from: Date, to: Date): Promise<Record<BudgetKey, number>> {
-  const rows = await db.query<{ bucket: unknown; used: unknown }>(
-    `SELECT l.bucket, COALESCE(SUM(l.amount_cents + COALESCE(adj.cents, 0)), 0)::bigint AS used
+async function budgetUsed(db: Db, from: Date, to: Date): Promise<BudgetUsed> {
+  const rows = await db.query<{ bucket: unknown; birthday: unknown; used: unknown; n: unknown }>(
+    `SELECT l.bucket, COALESCE(l.reason = 'birthday', false) AS birthday,
+            COALESCE(SUM(l.amount_cents + COALESCE(adj.cents, 0)), 0)::bigint AS used, count(*)::int AS n
        FROM rw_ledger l
        LEFT JOIN LATERAL (
          SELECT SUM(x.amount_cents) AS cents FROM rw_ledger x
           WHERE x.lot_id = l.id AND (x.kind = 'correction' OR (x.kind = 'reversal' AND x.amount_cents < 0))
        ) adj ON true
       WHERE l.lot_id IS NULL AND l.kind IN ('earn_pending', 'grant') AND l.created_at >= $1 AND l.created_at < $2
-      GROUP BY l.bucket`,
+      GROUP BY l.bucket, COALESCE(l.reason = 'birthday', false)`,
     [from, to],
   );
-  const used: Record<BudgetKey, number> = { cashback: 0, welcome: 0, referral: 0, spin: 0 };
+  // Summed per line first and floored at 0 after, exactly as before the birthday rows were split out.
+  const raw: Record<BudgetKey, number> = { cashback: 0, welcome: 0, referral: 0, spin: 0 };
+  const birthday = { givenCents: 0, count: 0 };
   for (const row of rows) {
-    const key = BUDGET_OF_BUCKET[text(row.bucket) as LedgerBucket];
-    used[key] += Math.max(0, int(row.used));
+    raw[BUDGET_OF_BUCKET[text(row.bucket) as LedgerBucket]] += int(row.used);
+    if (row.birthday === true) {
+      birthday.givenCents += int(row.used);
+      birthday.count += int(row.n);
+    }
   }
-  return used;
+  const used: Record<BudgetKey, number> = { cashback: 0, welcome: 0, referral: 0, spin: 0 };
+  for (const key of Object.keys(used) as BudgetKey[]) used[key] = Math.max(0, raw[key]);
+  return { used, birthday: { givenCents: Math.max(0, birthday.givenCents), count: birthday.count } };
 }
 
 async function countOf(db: Db, sql: string, values: readonly unknown[]): Promise<number> {
@@ -97,7 +112,7 @@ export interface OwnerScope {
 }
 
 /** Switches whose credit can only be used on an order: refused while spending is off (D2). */
-const CREDIT_SWITCHES = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled'] as const;
+const CREDIT_SWITCHES = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled'] as const;
 
 /** The reason stored with a settings change made from the app's owner screen (it has no reason box). */
 const APP_SETTINGS_REASON = 'Changed in the app';
@@ -109,9 +124,10 @@ export async function summaryFor(scope: OwnerScope): Promise<OwnerSummaryRespons
   const monthStart = startOfKarachiMonth(now);
   const nextMonthStart = startOfKarachiMonth(addDays(monthStart, 32));
   const lastMonthStart = startOfKarachiMonth(new Date(monthStart.getTime() - 1));
+  const given = await budgetUsed(db, monthStart, nextMonthStart);
   const budget = monthlyBudget({
     appFoodSalesCents: await appFoodSales(db, config.branchId, monthStart, nextMonthStart),
-    used: await budgetUsed(db, monthStart, nextMonthStart),
+    used: given.used,
     settings,
   });
   return {
@@ -134,7 +150,18 @@ export async function summaryFor(scope: OwnerScope): Promise<OwnerSummaryRespons
     heldCount: await countOf(db, `SELECT count(*)::int AS n FROM rw_owner_queue WHERE branch_id = $1 AND status = 'pending'`, [
       config.branchId,
     ]),
+    birthday: given.birthday,
+    nightlyLastOn: await nightlyLastOn(db),
   };
+}
+
+/**
+ * The newest night the nightly job went through a customer, or null before its first run. It alone pays birthday gifts,
+ * so the dashboard warns when this falls behind (a Worker deployed without its cron).
+ */
+async function nightlyLastOn(db: Db): Promise<string | null> {
+  const rows = await db.query<{ last: unknown }>(`SELECT to_char(max(nightly_on), 'YYYY-MM-DD') AS last FROM rw_customers`);
+  return textOrNull(rows[0]?.last);
 }
 
 /** GET owner/summary */
@@ -150,8 +177,9 @@ export async function ownerSummary(ctx: HandlerContext): Promise<OwnerSummaryRes
 export async function patchSettingsFor(scope: OwnerScope, actor: OwnerActor, body: unknown, reason: string): Promise<OwnerSettingsResponse> {
   const patch = parseInput(SettingsPatchSchema, body);
   if (Object.keys(patch).length === 0) fail('bad_request', 'Nothing to change');
-  // D4: Spin & Win stays off until a lawyer's opinion (ServerConfig.spinCleared). Switching it off always works.
-  if (patch.spinEnabled === true && !scope.config.spinCleared) fail('forbidden', 'Spin & Win stays off until a lawyer has checked it.');
+  // D4: the owner accepted Spin & Win on 8 Dec 2026; it unlocks only where the Worker sets ServerConfig.spinCleared
+  // (REWARDS_SPIN_CLEARED). Whether it needs an 18+ line is still open for the owner. Switching it off always works.
+  if (patch.spinEnabled === true && !scope.config.spinCleared) fail('forbidden', 'Spin & Win is locked on this server.');
   const why = reason.replace(/\s+/g, ' ').trim();
   if (why.length < 1 || why.length > 200) fail('bad_request', 'Say why, in up to 200 characters');
   return scope.db.tx(async (db) => {
@@ -166,7 +194,7 @@ export async function patchSettingsFor(scope: OwnerScope, actor: OwnerActor, bod
     }
     // D2: these give credit that is only any use on an order, so they wait for spending (switching off always works).
     if (!next.spendEnabled && CREDIT_SWITCHES.some((key) => patch[key] === true)) {
-      fail('forbidden', 'The welcome gift, Refer & Earn and the sorry credit wait until Cheese Cash can be spent on orders.');
+      fail('forbidden', 'The welcome gift, Refer & Earn, the sorry credit and the birthday gift wait until Cheese Cash can be spent on orders.');
     }
     await saveSettings(db, { branchId: scope.config.branchId, patch, previous, next, actor: actorText(actor), reason: why, now: scope.now });
     return { settings: next };

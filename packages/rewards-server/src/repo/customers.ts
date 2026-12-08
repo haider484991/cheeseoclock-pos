@@ -1,8 +1,8 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import { LEVELS, type Level } from '@cheeseoclock/rewards-shared';
+import { LEVELS, PROFESSIONS, type Birthday, type Level, type Profession } from '@cheeseoclock/rewards-shared';
 
 import { keyedHash, randomDigits } from '../crypto';
-import { date, dateOrNull, text, textOrNull, type Db, type Row } from '../db';
+import { date, dateOrNull, int, text, textOrNull, type Db, type Row } from '../db';
 import { fail } from '../errors';
 
 export interface Customer {
@@ -17,14 +17,36 @@ export interface Customer {
   referralCode: string | null;
   createdAt: Date;
   deletedAt: Date | null;
+  /** Day and month only (never a year), or null. */
+  birthday: Birthday | null;
+  /** When the birthday was saved: the gift needs it saved 7+ days before (a change restarts that wait). */
+  birthdaySetAt: Date | null;
+  /** "What do you do?", only ever counted on the owner's dashboard. */
+  profession: Profession | null;
 }
 
 const COLUMNS = `id, phone, phone_hash, name, level, level_checked_on::text AS level_checked_on, is_staff, referral_code,
-  created_at, deleted_at`;
+  created_at, deleted_at, birth_day, birth_month, birthday_set_at, profession`;
 
 function levelOf(value: unknown): Level {
   const found = LEVELS.find((l) => l === value);
   if (!found) throw new TypeError(`Unknown level ${String(value)}`);
+  return found;
+}
+
+/**
+ * The saved birthday (migration 0003; requireSession in sessions.ts selects these columns too). The table's CHECK keeps
+ * day, month and the save time all set or all null.
+ */
+function birthdayOf(row: Row): Birthday | null {
+  if (row.birth_day === null || row.birth_day === undefined || row.birth_month === null || row.birth_month === undefined) return null;
+  return { day: int(row.birth_day), month: int(row.birth_month) };
+}
+
+function professionOf(value: unknown): Profession | null {
+  if (value === null || value === undefined) return null;
+  const found = PROFESSIONS.find((p) => p === value);
+  if (!found) throw new TypeError(`Unknown profession ${String(value)}`);
   return found;
 }
 
@@ -40,6 +62,9 @@ export function customerOf(row: Row): Customer {
     referralCode: textOrNull(row.referral_code),
     createdAt: date(row.created_at),
     deletedAt: dateOrNull(row.deleted_at),
+    birthday: birthdayOf(row),
+    birthdaySetAt: dateOrNull(row.birthday_set_at),
+    profession: professionOf(row.profession),
   };
 }
 
@@ -70,6 +95,33 @@ export async function customerById(db: Db, id: string): Promise<Customer | null>
 
 export async function customerByCode(db: Db, code: string): Promise<Customer | null> {
   const rows = await db.query(`SELECT ${COLUMNS} FROM rw_customers WHERE referral_code = $1 AND deleted_at IS NULL`, [code]);
+  return rows[0] ? customerOf(rows[0]) : null;
+}
+
+/** What PATCH me changes: a field left out stays as it is; null removes the birthday (and its save time) or the work. */
+export interface ProfileChanges {
+  name?: string;
+  birthday?: (Birthday & { setAt: Date }) | null;
+  profession?: Profession | null;
+}
+
+/** Writes the changes in one UPDATE and returns the row; null when there is nothing to change. */
+export async function updateProfileFields(db: Db, id: string, changes: ProfileChanges): Promise<Customer | null> {
+  const values: unknown[] = [id];
+  const sets: string[] = [];
+  const set = (column: string, value: unknown) => {
+    values.push(value);
+    sets.push(`${column} = $${values.length}`);
+  };
+  if (changes.name !== undefined) set('name', changes.name);
+  if (changes.birthday !== undefined) {
+    set('birth_day', changes.birthday?.day ?? null);
+    set('birth_month', changes.birthday?.month ?? null);
+    set('birthday_set_at', changes.birthday?.setAt ?? null);
+  }
+  if (changes.profession !== undefined) set('profession', changes.profession);
+  if (sets.length === 0) return null;
+  const rows = await db.query(`UPDATE rw_customers SET ${sets.join(', ')} WHERE id = $1 RETURNING ${COLUMNS}`, values);
   return rows[0] ? customerOf(rows[0]) : null;
 }
 

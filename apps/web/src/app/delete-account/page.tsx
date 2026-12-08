@@ -51,6 +51,8 @@ export default async function DeleteAccountPage() {
           <li>Your number and name.</li>
           <li>Your invite code.</li>
           <li>Your saved addresses.</li>
+          {/* OWNER-CHECK: new line 2026-12-08 (profile: birthday and work) */}
+          <li>Your birthday and your type of work, if you saved them.</li>
           <li>The phones you signed in on, and your sign-in codes. You are signed out everywhere.</li>
           <li>Any Cheese Cash you had left.</li>
         </ul>
@@ -62,7 +64,11 @@ export default async function DeleteAccountPage() {
             as the law needs them.
           </li>
           <li>Your Cheese Cash history, with no number or name on it.</li>
-          <li>A scrambled (hashed) copy of your number, so a welcome gift is only ever given once.</li>
+          {/* OWNER-CHECK: changed 2026-12-08, matches the privacy policy: the one-gift-a-year rule reads the gift's date */}
+          <li>
+            A scrambled (hashed) copy of your number and the date of any birthday gift, so a welcome gift is only ever given
+            once and a birthday gift at most once a year.
+          </li>
           <li>Copies in our nightly backups, which are deleted within 30 days.</li>
         </ul>
 

@@ -1,3 +1,4 @@
+-- Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 -- Cheese O'Clock rewards app, phase 2 (APP CREDIT): Cheese Cash on the till's bill. Two columns on the shop's own
 -- tables, nothing else:
 --   web_orders.app_credit_cents  the Cheese Cash an app order spent, taken off after tax (total_cents is what is left

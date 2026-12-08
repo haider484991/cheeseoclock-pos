@@ -1,5 +1,6 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import { z } from 'zod';
+import { BIRTHDAY_NOTICE_DAYS } from '../engine/birthday';
 import type { RewardSettings } from '../settings';
 import { BpsSchema, CentsSchema, CountSchema } from './common';
 
@@ -15,6 +16,8 @@ export const FlagsSchema = z.object({
   referEnabled: z.boolean(),
   spinEnabled: z.boolean(),
   levelsEnabled: z.boolean(),
+  /** The birthday gift: the app asks for a birthday only while this is on. False from a server that predates it. */
+  birthdayEnabled: z.boolean().default(false),
 });
 export type Flags = z.infer<typeof FlagsSchema>;
 
@@ -37,6 +40,12 @@ export const PublicRulesSchema = z.object({
   referralShareDays: CountSchema,
   spinStreakTarget: CountSchema,
   spinStreakRewardCents: CentsSchema,
+  // Defaults: a server that predates the birthday gift sends none of these (and its birthdayEnabled flag is false).
+  birthdayCreditCents: CentsSchema.default(0),
+  /** Shop nights the gift lasts, the birthday the first. */
+  birthdayValidDays: CountSchema.default(0),
+  /** Days before the birthday it must be saved (BIRTHDAY_NOTICE_DAYS). */
+  birthdayNoticeDays: CountSchema.default(0),
 });
 export type PublicRules = z.infer<typeof PublicRulesSchema>;
 
@@ -56,6 +65,8 @@ export function flagsOf(s: RewardSettings, spendAvailable = false): Flags {
     // A spin prize is Cheese Cash ending that night: the wheel runs only while it can be spent, never a dead prize.
     spinEnabled: s.spinEnabled && spendEnabled,
     levelsEnabled: s.levelsEnabled,
+    // Like the welcome gift: credit for the next order, so it is offered only while that credit can be spent.
+    birthdayEnabled: s.birthdayEnabled && spendEnabled,
   };
 }
 
@@ -78,5 +89,8 @@ export function publicRules(s: RewardSettings): PublicRules {
     referralShareDays: s.referralShareDays,
     spinStreakTarget: s.spinStreakTarget,
     spinStreakRewardCents: s.spinStreakRewardCents,
+    birthdayCreditCents: s.birthdayCreditCents,
+    birthdayValidDays: s.birthdayValidDays,
+    birthdayNoticeDays: BIRTHDAY_NOTICE_DAYS,
   };
 }
