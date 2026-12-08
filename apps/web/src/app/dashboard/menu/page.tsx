@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isLaunchCategory } from '@cheeseoclock/rewards-shared';
 import { Shell } from '@/components/dashboard/Shell';
 import { Card, Chip, ChipRow, Empty, Note, PageHeader, Pill, StatTile } from '@/components/dashboard/ui';
 import { ago, count, money, percent } from '@/lib/dashboard/format';
@@ -63,7 +64,16 @@ export default async function MenuPage({ searchParams }: { searchParams: { till?
           <Card
             key={g.id}
             title={g.name}
-            sub={!g.active ? 'This category is hidden on the till' : !g.onWebsite ? 'This category is not on the website' : undefined}
+            sub={
+              !g.active
+                ? 'This category is hidden on the till'
+                : !g.onWebsite
+                  ? 'This category is not on the website'
+                  : isLaunchCategory(g.name)
+                    ? // OWNER-CHECK: new 2026-12-08 (app launch offer; lib/public-menu withoutAppOnlyItems)
+                      'App only: the app sells these, the website never shows them'
+                    : undefined
+            }
             flush
           >
             <ul className="divide-y divide-dash-line">

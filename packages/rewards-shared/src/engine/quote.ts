@@ -2,6 +2,7 @@
 import { bpsOf, ceilToRupee, floorToRupee } from '../money';
 import type { Level, RewardSettings } from '../settings';
 import { eligibleOf, foodByClass, grossFoodCents, netFoodCents, sumClasses, type FoodLine } from './food';
+import { launchCashbackCents } from './launch';
 import { guardBudgetCents, orderRewards, type InviterShareContext, type OrderRewards } from './rewards';
 import { lotStates, spendOrder, type LedgerEntry, type LotState, type SpendDraw } from './wallet';
 
@@ -51,6 +52,8 @@ export interface Quote {
   totalCents: number;
   /** Cashback this order would leave pending, after the guard. */
   earnPreviewCents: number;
+  /** The launch line's price that comes back as Cheese Cash after delivery (the welcome gift); 0 without one. */
+  launchCashbackCents: number;
   /** The lots `creditAppliedCents` draws, soonest-ending first. */
   draws: SpendDraw[];
   /** Full breakdown. Server only: it carries guard figures built from food costs. */
@@ -170,6 +173,7 @@ export function quoteOrder(input: QuoteInput): Quote {
     taxCents: input.taxCents,
     totalCents: net + input.taxCents + input.deliveryFeeCents - applied.totalCents,
     earnPreviewCents: rewards.cashbackCents,
+    launchCashbackCents: launchCashbackCents(lines, settings),
     draws: applied.draws,
     rewards,
   };

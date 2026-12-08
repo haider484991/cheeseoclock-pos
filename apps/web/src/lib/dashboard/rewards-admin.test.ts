@@ -114,6 +114,7 @@ const queuePage = await import('@/app/dashboard/rewards/queue/page');
 const customersPage = await import('@/app/dashboard/rewards/customers/page');
 const costsPage = await import('@/app/dashboard/rewards/costs/page');
 const morePage = await import('@/app/dashboard/more/page');
+const menuPage = await import('@/app/dashboard/menu/page');
 const { startSession } = await import('@/lib/dashboard/session');
 const { REWARDS_NOT_READY } = await import('@/lib/dashboard/rewards');
 
@@ -189,10 +190,11 @@ async function customer(phone = PHONE, name = 'Test Customer'): Promise<string> 
   return rows.rows[0]!.id;
 }
 
-async function heldWelcome(customerId: string): Promise<string> {
+/** A welcome the rewards server held for the owner: the welcome gift, or a launch item's price while the offer runs. */
+async function heldWelcome(customerId: string, holdingCents = 25_000): Promise<string> {
   const rows = await db.pg.query<{ id: string }>(
-    `INSERT INTO rw_owner_queue (kind, customer_id, detail, holding_cents, reasons) VALUES ('welcome', $1, 'Shares a phone with another account', 25000, '["device"]') RETURNING id`,
-    [customerId],
+    `INSERT INTO rw_owner_queue (kind, customer_id, detail, holding_cents, reasons) VALUES ('welcome', $1, 'Shares a phone with another account', $2, '["device"]') RETURNING id`,
+    [customerId, holdingCents],
   );
   return rows.rows[0]!.id;
 }
@@ -381,6 +383,109 @@ describe('the owner changes the rewards', () => {
   });
 });
 
+describe('the app launch offer (owner, 8 Dec 2026)', () => {
+  const save = (token: string, patch: Record<string, unknown>, reason = 'Launch offer') =>
+    call(settingsRoute.POST(post('/dashboard/api/rewards/settings', { patch, reason }, { token })));
+
+  it('its switch is refused while Spend is off (the server’s words), and saves once Spend is on', async () => {
+    const owner = await person('testowner', 'owner');
+    const refused = await save(owner.token, { launchOfferEnabled: true });
+    expect([refused.status, refused.body.error]).toEqual([403, 'forbidden']);
+    expect(refused.body.message).toBe(
+      'The welcome gift, the app launch offer, Refer & Earn, the sorry credit and the birthday gift wait until Cheese Cash can be spent on orders.',
+    );
+    expect((await db.pg.query(`SELECT count(*)::int AS n FROM rw_settings_history`)).rows).toEqual([{ n: 0 }]);
+
+    const on = await save(owner.token, { spendEnabled: true, welcomeEnabled: true, launchOfferEnabled: true });
+    expect(on.status).toBe(200);
+    expect((on.body.data as { settings: Record<string, unknown> }).settings).toMatchObject({ launchOfferEnabled: true, spendEnabled: true });
+  });
+
+  it('its last day and cap save as the form sends them; an impossible day is refused', async () => {
+    const owner = await person('testowner', 'owner');
+    const saved = await save(owner.token, { launchOfferEndsOn: '2027-01-31', launchCashbackMaxCents: 35_000 });
+    expect(saved.status).toBe(200);
+    expect((saved.body.data as { settings: Record<string, unknown> }).settings).toMatchObject({
+      launchOfferEndsOn: '2027-01-31',
+      launchCashbackMaxCents: 35_000,
+    });
+    // Emptied in the form: no end date.
+    const cleared = await save(owner.token, { launchOfferEndsOn: null });
+    expect((cleared.body.data as { settings: Record<string, unknown> }).settings).toMatchObject({ launchOfferEndsOn: null });
+
+    // The form never sends one (its box says "Pick a day, or leave it empty"); a hand-made request is refused, unsaved.
+    for (const day of ['2027-02-30', '31-01-2027']) {
+      const bad = await save(owner.token, { launchOfferEndsOn: day });
+      expect([bad.status, bad.body.ok, bad.body.error], day).toEqual([400, false, 'bad_request']);
+    }
+    const history = (await db.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM rw_settings_history`)).rows;
+    expect(history).toEqual([{ n: 2 }]);
+  });
+
+  it('the queue’s "Holding Rs X" is the real amount held, and approving pays exactly that', async () => {
+    const owner = await person('testowner', 'owner');
+    const burgerFan = await customer('+923001110001', 'Burger Fan');
+    const pizzaFan = await customer('+923001110002', 'Pizza Fan');
+    const burgerHeld = await heldWelcome(burgerFan, 35_000);
+    const pizzaHeld = await heldWelcome(pizzaFan, 45_000);
+    const queue = text(await page(queuePage, owner.token));
+    expect(queue).toContain('Holding Rs 350');
+    expect(queue).toContain('Holding Rs 450');
+    expect(queue).not.toContain('Holding Rs 250');
+
+    expect((await save(owner.token, { rewardsEnabled: true })).status).toBe(200);
+    for (const id of [burgerHeld, pizzaHeld]) {
+      const approved = await call(queueRoute.POST(post('/q', { action: 'approve' }, { token: owner.token }), { params: { id } }));
+      expect(approved.status).toBe(200);
+    }
+    const paid = (
+      await db.pg.query<{ customer_id: string; amount_cents: number; bucket: string; reason: string }>(
+        `SELECT customer_id, amount_cents, bucket, reason FROM rw_ledger WHERE kind = 'grant' ORDER BY amount_cents`,
+      )
+    ).rows;
+    expect(paid).toEqual([
+      { customer_id: burgerFan, amount_cents: 35_000, bucket: 'welcome', reason: 'welcome' },
+      { customer_id: pizzaFan, amount_cents: 45_000, bucket: 'welcome', reason: 'welcome' },
+    ]);
+  });
+
+  it('the settings page shows its switch and group; the overview names it once it is on', async () => {
+    const owner = await person('testowner', 'owner');
+    const settings = text(await page(settingsPage, owner.token));
+    for (const w of ['App launch offer', 'Launch offer’s last day', 'Most one launch item pays back', 'Empty: no end date']) {
+      expect(settings, w).toContain(w);
+    }
+    // Off: the welcome boxes carry no launch note.
+    expect(settings).not.toContain('the launch item’s price comes back instead');
+
+    expect((await save(owner.token, { rewardsEnabled: true, spendEnabled: true, welcomeEnabled: true, launchOfferEnabled: true })).status).toBe(200);
+    const on = text(await page(settingsPage, owner.token));
+    expect(on).toContain('Not used while the app launch offer is on: the launch item’s price comes back instead');
+    expect(on).toContain('While the app launch offer is on, this decides only the inviter’s Refer & Earn');
+    expect(text(await page(overviewPage, owner.token))).toContain('App launch offer');
+  });
+
+  it('the dashboard’s Menu page says the till’s "App Launch Deals" are app only', async () => {
+    const owner = await person('testowner', 'owner');
+    await db.pg.query(`INSERT INTO dash_menu (device_id, doc, updated_at) VALUES ('till-test', $1, now())`, [
+      JSON.stringify({
+        updatedAt: '2026-12-08T08:00:00.000Z',
+        categories: [
+          { id: 'cat-1', name: 'Burgers', displayOrder: 1, active: true, onWebsite: true },
+          { id: 'cat-2', name: 'App Launch Deals', displayOrder: 2, active: true, onWebsite: true },
+        ],
+        items: [
+          { id: 'item-1', categoryId: 'cat-1', name: 'Test Burger', priceCents: 70_000, active: true, web: 'on', taxRateBps: null, sortOrder: 1, costCents: null },
+          { id: 'item-2', categoryId: 'cat-2', name: 'Launch Burger', priceCents: 35_000, active: true, web: 'on', taxRateBps: null, sortOrder: 2, costCents: null },
+        ],
+      }),
+    ]);
+    const seen = text(await page(menuPage, owner.token, { searchParams: {} }));
+    expect(seen).toContain('Launch Burger');
+    expect(seen.split('App only: the app sells these, the website never shows them').length - 1).toBe(1);
+  });
+});
+
 describe('the pages', () => {
   const PAGES = [
     ['overview', overviewPage, '/dashboard/rewards'],
@@ -451,9 +556,10 @@ describe('the pages', () => {
       expect(html, name).toContain('href="/dashboard/rewards"');
       expect(seen, name).not.toContain(PHONE);
     }
-    // Spend is off in these settings, so the credit switches (the birthday gift's included) are greyed out.
+    // Spend is off in these settings, so the credit switches (the birthday gift's and the app launch offer's included)
+    // are greyed out.
     const settings = await page(settingsPage, owner.token);
-    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled']) {
+    for (const key of ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled', 'launchOfferEnabled']) {
       expect(settings, key).toMatch(new RegExp(`<input id="rw-${key}"[^>]*disabled=""`));
     }
     expect(settings).not.toMatch(/<input id="rw-spendEnabled"[^>]*disabled=""/);

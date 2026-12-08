@@ -1,3 +1,4 @@
+import { isLaunchCategory } from '@cheeseoclock/rewards-shared';
 import { v7 as uuidv7 } from 'uuid';
 import { z } from 'zod';
 import { sql } from '@/lib/db';
@@ -75,6 +76,12 @@ export const dynamic = 'force-dynamic';
  * refused ('below_minimum') after pricing — a pick-up never is. With neither
  * stored, exactly as before.
  */
+
+/** The words for an app-only item in a website order ('app_only'): the checkout shows them on the cart. */
+function appOnlyMessage(itemName: string): string {
+  // OWNER-CHECK: new 2026-12-08 (app launch offer)
+  return `${itemName} is an app-only offer. Remove it to order here.`;
+}
 
 /** Today's store_closed sentence: what a closed shop says with no closed notice of the owner's. */
 const STORE_CLOSED_MESSAGE =
@@ -357,6 +364,12 @@ export async function POST(req: Request): Promise<Response> {
     // Each item's category (v0.7.50): a category with its own % prices its lines so.
     const categoryOf = new Map(menu.categories.flatMap((c) => c.items.map((i) => [i.posItemId, c.posCategoryId] as const)));
     const feeItemIds = feeItemIdsOf(menu);
+    // The app launch offer's items (the till's "App Launch Deals", owner 8 Dec 2026) are the rewards app's alone: the
+    // website never shows them (lib/public-menu withoutAppOnlyItems) and never sells them, whatever a stale page or a
+    // hand-made request sends. Refused here only: the app prices them through lib/rewards/shop-policy, never this route.
+    const appOnlyIds = new Set(
+      menu.categories.filter((c) => isLaunchCategory(c.name)).flatMap((c) => c.items.map((i) => i.posItemId)),
+    );
 
     const priced: PricedLine[] = [];
     const lines: WebOrderItem[] = [];
@@ -367,6 +380,9 @@ export async function POST(req: Request): Promise<Response> {
           { ok: false, error: 'item_not_on_menu', itemId: line.posItemId },
           { status: 409 },
         );
+      }
+      if (appOnlyIds.has(item.posItemId)) {
+        return Response.json({ ok: false, error: 'app_only', message: appOnlyMessage(item.name) }, { status: 409 });
       }
       const notOrderable = validateOrderable(item, input.fulfilment, feeItemIds);
       if (notOrderable) {

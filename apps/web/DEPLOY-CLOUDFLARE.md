@@ -158,3 +158,68 @@ Two more things a rollback does:
   orders already on the board would be billed in full) and pushes `app_credit` payments to the dashboard as cash.
   Before a downgrade: Spend off, then settle or void every open order with Cheese Cash on it. Better: fix forward with
   the next release.
+
+### Launch offer (app only; owner 8 Dec 2026)
+
+While `launchOfferEnabled` is on, the welcome gift is the app launch offer: on the customer's first app order only, one
+launch burger for Rs 350 or one Medium 9" regular pizza for Rs 450, and that price back as Cheese Cash after delivery.
+The terms are `docs/LAUNCH-OFFER-SPEC.md` in the rewards app repo (`C:\Projects\cheeseoclock-rewards-app`), decision
+D14 in its `docs/LAUNCH-DECISIONS.md`. The two items are on the till in the category **App Launch Deals** (exact name).
+This Worker leaves that category out of `GET /api/menu`, the menu pages and their JSON-LD, the site facts (home lineup,
+prices in page text, manifest and share images), the Meta/WhatsApp catalog and the WhatsApp bot
+(`withoutAppOnlyItems`, `src/lib/public-menu.ts`), and `POST /api/orders` refuses its items with 409 `app_only`. The
+rewards app still sees and prices them: `src/lib/rewards/shop-policy.ts` never filters them. No new migration, secret
+or cron.
+
+**Order** (each step only with the user's OK):
+
+1. **The Worker first, with the offer off.** Deploy this Worker (Build and deploy, above) with `launchOfferEnabled`
+   still off, its default. Run migration 0003 first if it is still pending (Profile and birthday gift, above), outside
+   1 PM to 1 AM. Check: `GET /api/menu` and `/menu` list no "App Launch Deals".
+   ⚠ **Never import the till items before this Worker is live.** The till publishes its menu right after any import,
+   and an older Worker would list both items on the website, the feeds and the WhatsApp bot, and sell them at Rs 350
+   and Rs 450 to anyone. The till's "off the website" setting is no way around it: an item that is off is not
+   published at all, so the app could not see it either.
+2. **Import the two till items** from `C:\Projects\cheeseoclock-menu\pos-import\cheeseoclock-menu-import.json`
+   (already made by `py -3 build_pos_import.py`; next to the old file it adds only the category, the burger choice
+   group and the two items): Menu > Import on a till, or `py -3 deploy_menu.py` from the costing PC (`deploy_menu
+   HOW-TO.txt`; `build_and_deploy.cmd` makes the file again first). Then the owner, on the till:
+   - **Never discounted**: Menu → Categories → App Launch Deals: check that it says "Never discounted", and set it
+     explicitly. A menu file cannot carry it (it is the category's `no_discount`, till migration 0047, and an import
+     never changes it). Until it is set, the till already treats the category as never discounted because its name
+     contains "Deals".
+   - **Price includes tax**: the file sets it on both items (`priceIncludesTax`); check that both show it.
+   - Then the dashboard's Menu marks App Launch Deals "App only: the app sells these, the website never shows them",
+     and the website's menu still does not list them.
+3. **Food costs** (`rw_item_costs`, for Profit Guard): Dashboard → Rewards → Food costs, never SQL. Each item's food
+   cost is the average of its choices. By the costing file's own ingredient costs (packaging included):
+
+   | Item | Food cost | Its choices |
+   |---|---|---|
+   | Launch Burger | **Rs 324.80** | Classic Crispy Chicken 287.97 · Crispy Signature 290.80 · Signature Cheese Dipped 339.36 · Nashville Authentic 381.06 |
+   | Launch Pizza — Medium | **Rs 405.54** | the 8 Medium regular pizzas, from Cheesalious 351.31 to Classic Pepperoni 499.78 |
+
+   The till's live ingredient prices may differ from the costing file; if they do, average the choices again from the
+   till's costs. With the 15% tax inside the price the till keeps Rs 304.35 and Rs 391.30, so Signature Cheese Dipped,
+   Nashville Authentic and 5 of the 8 pizzas sell below food cost before the cashback.
+4. **The app build** with the launch offer (the AAB after v2) on Play. Older builds never see the items: `GET menu`
+   `items` never holds them; only `launchItems` does, and only while the offer runs.
+5. **Last, the dashboard switch**, after the owner approves the words (`docs/OWNER-COPY.md` section 7 in the rewards
+   app repo), and only once no customer still orders from an older app build (Play Console → Statistics, by app
+   version; or a forced update). ⚠ An older build still shows "Rs 250 on your first Rs 1,000 order" and never sees
+   the launch items, and this Worker cannot tell it apart (it does not read the app's `X-COC-App` version header), so
+   with the switch on its first order earns no welcome. A version gate is not built. Then: Dashboard → Rewards →
+   Settings → Switches → **App launch offer** on. It is greyed out until Spend is on,
+   and customers see the offer only while the Welcome gift switch is on too. In the "App launch offer" group, leave
+   **Launch offer’s last day** empty for no end date (or set the last Karachi day; its shop night counts), and keep
+   **Most one launch item pays back** at Rs 450 unless the till prices change.
+
+The items are app only, so they are **not** added to Google, the WhatsApp catalog, the website or auto-replies (unless
+the owner wants the offer announced there, with his approved words).
+
+**Rollback**: the App launch offer switch is the kill switch (instant). The app's Welcome gift section and launch
+words go, checkout refuses the items ("The welcome gift is not on right now."), and orders placed after it get the
+Rs 250 welcome rules again. A launch order placed before the switch went off still gets its cashback after delivery
+(checkout promised it). Before rolling this Worker back to a build without the launch filter while the till has the
+items, take App Launch Deals off the website (or hide it) on the till first, which takes it out of the app too:
+otherwise the older build lists and sells both items on the website.

@@ -44,6 +44,8 @@ export default async function RewardsOverviewPage() {
   const extras = [
     s.settings.spendEnabled ? 'Spending' : null,
     s.settings.welcomeEnabled ? 'Welcome gift' : null,
+    // OWNER-CHECK: new 2026-12-08 (app launch offer)
+    s.settings.launchOfferEnabled ? 'App launch offer' : null,
     s.settings.referEnabled ? 'Refer & Earn' : null,
     s.settings.levelsEnabled ? 'Levels (Cheesy Star, Crown Crust)' : null,
     s.settings.lateApologyEnabled ? 'Sorry credit' : null,

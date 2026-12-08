@@ -131,9 +131,10 @@ export function problemFromServer(body: OrderErrorBody | null): CheckoutProblem 
   }
   if (body?.message) {
     const zone = body.error === 'outside_zone' || body.error === 'zone_paused';
-    // Under the smallest delivery order, or a Buy 1 Get 1 deal outside its hours: the cart is what to change (no "send it
-    // on WhatsApp" link); a deal without the customer's Instagram / Facebook name: that field.
-    const cart = body.error === 'below_minimum' || body.error === 'buy1get1_closed';
+    // Under the smallest delivery order, a Buy 1 Get 1 deal outside its hours, or an app-only item (the app launch
+    // offer): the cart is what to change (no "send it on WhatsApp" link); a deal without the customer's Instagram /
+    // Facebook name: that field.
+    const cart = body.error === 'below_minimum' || body.error === 'buy1get1_closed' || body.error === 'app_only';
     if (body.error === 'buy1get1_social') return { field: 'social', message: body.message };
     return { field: zone ? 'zone' : cart ? 'cart' : null, message: body.message };
   }

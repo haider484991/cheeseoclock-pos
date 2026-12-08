@@ -1,5 +1,5 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import type { ChoiceGroup, FoodClass, MenuItem, MenuSection } from '@cheeseoclock/rewards-shared';
+import { isLaunchCategory, type ChoiceGroup, type FoodClass, type MenuItem, type MenuSection } from '@cheeseoclock/rewards-shared';
 
 import type { ShopBuy1Get1Rules, ShopChoiceGroup, ShopMenu, ShopMenuItem } from '../shop-policy';
 import { displayOf, isValueDealsCategory, photoOf, SECTIONS, sectionOfCategory } from './catalog';
@@ -30,6 +30,8 @@ function namesOf(tillName: string): { name: string; shortName: string } {
 }
 
 function kindOf(item: ShopMenuItem): FoodClass {
+  // First: a launch item may also carry "never discounted" (the owner sets it on the till) or sit in a "Deals" name.
+  if (isLaunchCategory(item.category.name)) return 'launch';
   if (item.buy1Get1) return 'b1g1';
   if (item.noDiscount || isValueDealsCategory(item.category.name)) return 'value';
   return 'regular';
@@ -106,15 +108,17 @@ export function buildAppMenu(menu: ShopMenu, now: Date, buy1Get1: ShopBuy1Get1Ru
       },
     });
   }
+  // Launch items are on no tab, Popular included: only `launchItems` carries them (launchItemsOf).
+  const listed = items.filter((i) => i.view.kind !== 'launch');
   const sections = SECTIONS.map((tile) => ({
     ...tile,
     itemIds:
       tile.id === 'popular'
-        ? items
+        ? listed
             .filter((i) => i.popular !== null)
             .sort((a, b) => (a.popular ?? 0) - (b.popular ?? 0))
             .map((i) => i.view.id)
-        : items.filter((i) => i.section === tile.id).map((i) => i.view.id),
+        : listed.filter((i) => i.section === tile.id).map((i) => i.view.id),
   }));
   return { items, byId: new Map(items.map((i) => [i.view.id, i])), sections };
 }
@@ -139,9 +143,17 @@ export function choiceProblem(item: AppMenuItem, choiceIds: readonly string[]): 
   return null;
 }
 
-/** Only the fields of an item the app sees (no till cost, ever). */
+/**
+ * Only the fields of an item the app sees (no till cost, ever). Never a launch item: app builds that predate the launch
+ * offer read `items` and must not see them (launchItemsOf).
+ */
 export function menuItemsOf(menu: AppMenu): MenuItem[] {
-  return menu.items.map((i) => i.view);
+  return menu.items.filter((i) => i.view.kind !== 'launch').map((i) => i.view);
+}
+
+/** The launch offer's items (the till's LAUNCH_CATEGORY), for MenuResponse.launchItems while the offer runs. */
+export function launchItemsOf(menu: AppMenu): MenuItem[] {
+  return menu.items.filter((i) => i.view.kind === 'launch').map((i) => i.view);
 }
 
 /** A line as a sentence needs it ("2 large fries"). */

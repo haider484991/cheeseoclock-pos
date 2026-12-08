@@ -19,7 +19,9 @@ const STATUS: Record<'held' | 'approved' | 'blocked', { word: string; tone: Tone
 
 /**
  * Welcome gifts and invites the rewards server held for the owner (same phone or network as another account, a
- * burst of invites): approve, block, or undo a decision of the last 7 days. Phones are masked.
+ * burst of invites): approve, block, or undo a decision of the last 7 days. Phones are masked. "Holding Rs X" is the
+ * amount the server held (OwnerQueueItem.holdingCents), and approving pays exactly that: a welcome held while the app
+ * launch offer runs holds its launch item's price, never the welcome gift setting.
  */
 export default async function RewardsQueuePage() {
   const user = await requireUser('/dashboard/rewards/queue');

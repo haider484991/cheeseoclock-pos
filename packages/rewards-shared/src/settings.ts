@@ -1,5 +1,6 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import { z } from 'zod';
+import { parseDayKey } from './time';
 
 /**
  * Every reward number lives here. All of them are PROPOSALS the owner has not approved.
@@ -20,7 +21,11 @@ export const LEVEL_NAMES: Record<Level, string> = {
   parmesan: 'Crown Crust',
 };
 
-export const FOOD_CLASSES = ['regular', 'value', 'b1g1'] as const;
+/**
+ * Regular food, Value Deals, Buy 1 Get 1, and the app launch offer's items (the till category LAUNCH_CATEGORY): a launch
+ * line is never eligible food, is never paid with credit and earns nothing; its own cashback is the welcome gift.
+ */
+export const FOOD_CLASSES = ['regular', 'value', 'b1g1', 'launch'] as const;
 export type FoodClass = (typeof FOOD_CLASSES)[number];
 
 export const SPIN_PRIZE_KINDS = ['free_dip', 'off_150', 'free_fries'] as const;
@@ -42,6 +47,22 @@ const days = z.int().min(1).max(MAX_DAYS);
 const count = z.int().min(0).max(10_000);
 
 const prizeCounts = z.strictObject({ free_dip: count, off_150: count, free_fries: count });
+
+/** A real Karachi calendar day, "YYYY-MM-DD". */
+const realDayKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(
+    (key) => {
+      try {
+        parseDayKey(key);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'No such day' },
+  );
 
 const settingsShape = {
   /** Master switch: pauses earning and spending for everyone. */
@@ -65,6 +86,16 @@ const settingsShape = {
   lateApologyEnabled: z.boolean(),
   /** Cheese Cash on the customer's birthday (cashback bucket, its own end date). Needs Spend on (D2). */
   birthdayEnabled: z.boolean(),
+  /**
+   * The app launch offer (docs/LAUNCH-OFFER-SPEC.md, owner 8 Dec 2026): one launch burger or pizza on the first app
+   * order, its price back as Cheese Cash after delivery. While it runs, that cashback IS the welcome gift (it replaces
+   * `welcomeCreditCents` on a `welcomeQualifyingFoodCents` first order). Default OFF. Needs Spend on (D2).
+   */
+  launchOfferEnabled: z.boolean(),
+  /** The last day the launch offer runs, inclusive, Karachi time (its shop night, to 1 AM); null = no end date. */
+  launchOfferEndsOn: realDayKey.nullable(),
+  /** The most one launch cashback pays: a guard against a mis-set till price. */
+  launchCashbackMaxCents: cents,
 
   /** Karachi calendar date the app launches: the welcome is open to everyone for `welcomeOpenDays` after it. */
   launchDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -179,6 +210,11 @@ export const DEFAULT_SETTINGS: RewardSettings = {
   lateApologyEnabled: false,
   // Off here too, like the sorry credit: the owner switches it on once the checklist is done; tests turn it on.
   birthdayEnabled: false,
+  // The launch offer starts OFF; the owner switches it on after the till items are imported (spec "Deploy order").
+  launchOfferEnabled: false,
+  launchOfferEndsOn: null,
+  // Rs 450: the Launch Pizza's price, the larger of the two launch items.
+  launchCashbackMaxCents: 45_000,
 
   // OWNER-CHECK: launch date not set yet; a placeholder the owner replaces.
   launchDate: '2027-01-01',
@@ -257,6 +293,7 @@ export const REWARD_SWITCHES = [
   'levelsEnabled',
   'lateApologyEnabled',
   'birthdayEnabled',
+  'launchOfferEnabled',
 ] as const satisfies readonly (keyof RewardSettings)[];
 export type RewardSwitch = (typeof REWARD_SWITCHES)[number];
 
@@ -277,6 +314,7 @@ export const SAFE_FALLBACK_SETTINGS: RewardSettings = {
   levelsEnabled: false,
   lateApologyEnabled: false,
   birthdayEnabled: false,
+  launchOfferEnabled: false,
 };
 
 /** Merge a patch and re-check the whole object (cross-field rules included). Throws a ZodError when invalid. */

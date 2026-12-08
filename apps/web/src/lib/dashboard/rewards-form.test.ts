@@ -4,7 +4,8 @@
  * locked (spending and the credit switches are the owner's: phase 2), a save sends only what changed, the history reads
  * in words, and the levels carry the shop's menu names. The birthday gift (onboarding spec 3.4): its switch needs Spend
  * on, its amount's help line is worked out from the Spend settings, and the nightly job's status line turns red once
- * the job has stopped.
+ * the job has stopped. The app launch offer (owner, 8 Dec 2026): its switch needs Spend on, its last day may be left
+ * empty (no end date), its cap reads in rupees, and the welcome boxes it replaces say so while it is on.
  */
 import { DEFAULT_SETTINGS, REWARD_SWITCHES, SAFE_FALLBACK_SETTINGS, addDays, dayKey, type RewardSettings } from '@cheeseoclock/rewards-shared';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +30,8 @@ import {
   describeChange,
   fieldText,
   formatValue,
+  launchQualifyingNote,
+  launchWelcomeNote,
   levelWords,
   lockedReason,
   nightlyNote,
@@ -153,7 +156,7 @@ describe('the birthday gift (onboarding spec 3.4)', () => {
   });
 
   it('the credit switches wait for Spend: greyed out while it is off in the form, free once it is on', () => {
-    expect([...CREDIT_SWITCHES].sort()).toEqual(['birthdayEnabled', 'lateApologyEnabled', 'referEnabled', 'welcomeEnabled']);
+    expect([...CREDIT_SWITCHES].sort()).toEqual(['birthdayEnabled', 'lateApologyEnabled', 'launchOfferEnabled', 'referEnabled', 'welcomeEnabled']);
     for (const key of CREDIT_SWITCHES) {
       expect(spendWaits(field(key), false), key).toBe(true);
       expect(spendWaits(field(key), true), key).toBe(false);
@@ -161,6 +164,81 @@ describe('the birthday gift (onboarding spec 3.4)', () => {
     for (const key of ['rewardsEnabled', 'spendEnabled', 'levelsEnabled', 'spinEnabled', 'birthdayCreditCents', 'welcomeCreditCents']) {
       expect(spendWaits(field(key), false), key).toBe(false);
     }
+  });
+});
+
+describe('the app launch offer (owner, 8 Dec 2026: the launch item’s price back is the welcome gift)', () => {
+  it('its switch sits after the welcome gift, needs Spend on, and is a credit switch the server guards the same way', () => {
+    const switches = SETTING_GROUPS.find((g) => g.id === 'switches')?.fields.map((f) => pathKey(f.path)) ?? [];
+    expect(switches.indexOf('launchOfferEnabled')).toBe(switches.indexOf('welcomeEnabled') + 1);
+    expect(field('launchOfferEnabled')).toMatchObject({ label: 'App launch offer', kind: 'switch', help: NEEDS_SPEND });
+    expect(lockedReason(field('launchOfferEnabled'))).toBeNull();
+    expect(CREDIT_SWITCHES).toContain('launchOfferEnabled');
+    expect(spendWaits(field('launchOfferEnabled'), false)).toBe(true);
+    expect(spendWaits(field('launchOfferEnabled'), true)).toBe(false);
+    expect(REWARD_SWITCHES).toContain('launchOfferEnabled');
+  });
+
+  it('its group follows the welcome gift’s: the last day (may be empty) and the most one launch item pays back', () => {
+    const ids = SETTING_GROUPS.map((g) => g.id);
+    expect(ids.indexOf('launch')).toBe(ids.indexOf('welcome') + 1);
+    const group = SETTING_GROUPS.find((g) => g.id === 'launch');
+    expect(group?.title).toBe('App launch offer');
+    expect(group?.locked).toBeUndefined();
+    expect(group?.fields.map((f) => pathKey(f.path))).toEqual(['launchOfferEndsOn', 'launchCashbackMaxCents']);
+    expect(field('launchOfferEndsOn')).toMatchObject({ label: 'Launch offer’s last day', kind: 'optionalDate' });
+    expect(field('launchOfferEndsOn').help).toMatch(/Empty: no end date/);
+    expect(field('launchCashbackMaxCents')).toMatchObject({ label: 'Most one launch item pays back', kind: 'rupees' });
+    for (const key of ['launchOfferEnabled', 'launchOfferEndsOn', 'launchCashbackMaxCents']) {
+      expect(ALL_FIELDS.filter((f) => pathKey(f.path) === key), key).toHaveLength(1);
+    }
+  });
+
+  it('the last day: a real day, or an empty box for none (null); an impossible day says what to do', () => {
+    const f = field('launchOfferEndsOn');
+    expect(fieldText(f, null)).toBe('');
+    expect(fieldText(f, '2027-01-31')).toBe('2027-01-31');
+    expect(parseField(f, '')).toEqual({ value: null });
+    expect(parseField(f, '   ')).toEqual({ value: null });
+    expect(parseField(f, '2027-01-31')).toEqual({ value: '2027-01-31' });
+    for (const bad of ['2027-02-30', '2027-13-01', '31-01-2027', 'soon']) expect(parseField(f, bad), bad).toEqual({ error: 'Pick a day, or leave it empty' });
+    // A plain date box (the launch day) still needs a day.
+    expect(parseField(field('launchDate'), '')).toEqual({ error: 'Pick a day' });
+  });
+
+  it('in words: "No end date" for none; the cap in rupees; the history says both', () => {
+    expect(formatValue(field('launchOfferEndsOn'), null)).toBe('No end date');
+    expect(formatValue(field('launchOfferEndsOn'), '2027-01-31')).toBe('2027-01-31');
+    expect(formatValue(field('launchDate'), null)).toBe('–');
+    expect(describeChange('launchOfferEndsOn', null, '2027-01-31')).toEqual(['Launch offer’s last day: No end date → 2027-01-31']);
+    expect(describeChange('launchOfferEndsOn', '2027-01-31', null)).toEqual(['Launch offer’s last day: 2027-01-31 → No end date']);
+    expect(describeChange('launchCashbackMaxCents', 45_000, 35_000)).toEqual(['Most one launch item pays back: Rs 450 → Rs 350']);
+    expect(describeChange('launchOfferEnabled', false, true)).toEqual(['App launch offer: Off → On']);
+  });
+
+  it('the defaults: off, no end date, the cap at the launch pizza’s price; each reads back exactly', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ launchOfferEnabled: false, launchOfferEndsOn: null, launchCashbackMaxCents: 45_000 });
+    expect(SAFE_FALLBACK_SETTINGS.launchOfferEnabled).toBe(false);
+    const cap = field('launchCashbackMaxCents');
+    expect(fieldText(cap, 45_000)).toBe('450');
+    expect(parseField(cap, fieldText(cap, 45_000))).toEqual({ value: 45_000 });
+    expect(parseField(cap, 'lots')).toEqual({ error: 'Type an amount in rupees, like 250' });
+  });
+
+  it('a save sends only the launch settings that changed', () => {
+    const withDay = withValueAt(DEFAULT_SETTINGS, ['launchOfferEndsOn'], '2027-01-31');
+    expect(settingsPatch(DEFAULT_SETTINGS, withDay)).toEqual({ launchOfferEndsOn: '2027-01-31' });
+    expect(settingsPatch(withDay, DEFAULT_SETTINGS)).toEqual({ launchOfferEndsOn: null });
+    expect(settingsPatch(DEFAULT_SETTINGS, withValueAt(DEFAULT_SETTINGS, ['launchCashbackMaxCents'], 35_000))).toEqual({ launchCashbackMaxCents: 35_000 });
+  });
+
+  it('while it is on, the welcome amount and the first order’s rule say they do not decide the welcome', () => {
+    expect(field('welcomeCreditCents').liveHelp).toBe(launchWelcomeNote);
+    expect(field('welcomeQualifyingFoodCents').liveHelp).toBe(launchQualifyingNote);
+    expect(launchWelcomeNote({ launchOfferEnabled: false })).toBe('');
+    expect(launchQualifyingNote({ launchOfferEnabled: false })).toBe('');
+    expect(launchWelcomeNote({ launchOfferEnabled: true })).toBe('Not used while the app launch offer is on: the launch item’s price comes back instead');
+    expect(launchQualifyingNote({ launchOfferEnabled: true })).toBe('While the app launch offer is on, this decides only the inviter’s Refer & Earn');
   });
 });
 

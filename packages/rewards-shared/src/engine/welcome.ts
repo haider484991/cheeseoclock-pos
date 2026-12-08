@@ -56,19 +56,28 @@ export function welcomeEligibility(args: {
 }
 
 /**
- * The first delivered app order earns the welcome when it had enough food.
+ * The first delivered app order earns the welcome when it had enough food (today's rule; while the launch offer runs
+ * the welcome comes through a launch item instead: welcomeEarned in launch.ts).
  * OWNER-CHECK: "Rs 1,000+ food" is counted as eligible food (Buy 1 Get 1 does not count).
  */
 export function welcomeQualifies(args: { isFirstAppOrder: boolean; eligibleFoodCents: number; settings: RewardSettings }): boolean {
   return args.isFirstAppOrder && args.eligibleFoodCents >= args.settings.welcomeQualifyingFoodCents;
 }
 
-/** The welcome credit row: spendable at once, ends `welcomeValidDays` later. */
-export function welcomeGrant(deliveredAt: Date, settings: RewardSettings, refs: NewLedgerEntry['refs'] = {}): NewLedgerEntry {
+/**
+ * The welcome credit row: spendable at once, ends `welcomeValidDays` later. `amountCents`: `welcomeCreditCents`, or a
+ * launch line's cashback (welcomeEarned), or what the owner's queue held.
+ */
+export function welcomeGrant(
+  deliveredAt: Date,
+  settings: RewardSettings,
+  refs: NewLedgerEntry['refs'] = {},
+  amountCents: number = settings.welcomeCreditCents,
+): NewLedgerEntry {
   return {
     kind: 'grant',
     bucket: 'welcome',
-    amountCents: settings.welcomeCreditCents,
+    amountCents,
     lotId: null,
     createdAt: deliveredAt,
     availableAt: deliveredAt,

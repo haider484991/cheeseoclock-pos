@@ -14,6 +14,7 @@ import { heroSlides, type HeroSlide } from './hero-deals';
 import { resolveHome, type HomeView } from './home-lineup';
 import { DEFAULT_SHOP_FACTS, shopFactsFromBlock, type ShopFacts } from './shop-facts';
 import { menuHasTaxIncluded } from './menu-view';
+import { withoutAppOnlyItems } from './public-menu';
 import { taxBpsOf } from './tax-words';
 
 /**
@@ -83,7 +84,9 @@ export function parseStoredShop(raw: unknown): PublishedShop | null {
  * run to hundreds of KB each, and no page but /menu — which reads the row
  * itself — shows one). Names and descriptions as the till has them —
  * a page shows them only through drinkFlavourName / withoutDrinkBrand
- * (lib/menu-view.ts): never a drink brand.
+ * (lib/menu-view.ts): never a drink brand. Never the app's own items (the
+ * app launch offer, lib/public-menu withoutAppOnlyItems): no home lineup,
+ * hero deal, location gate slide or price in the copy names one.
  */
 export interface MenuFacts {
   categories: PublishedMenuCategory[];
@@ -134,7 +137,7 @@ function menuFactsOf(rawCategories: unknown, rawPhotos: unknown): MenuFacts | nu
   if (p && typeof p === 'object' && !Array.isArray(p)) {
     for (const [id, v] of Object.entries(p as Record<string, unknown>)) if (typeof v === 'string') photos[id] = v;
   }
-  return { categories: value as PublishedMenuCategory[], photos };
+  return { categories: withoutAppOnlyItems({ categories: value as PublishedMenuCategory[] }).categories, photos };
 }
 
 /**

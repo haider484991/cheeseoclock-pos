@@ -1,5 +1,5 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import { isBundledPhotoKey, type BundledPhotoKey, type MenuItem, type MenuSection } from '@cheeseoclock/rewards-shared';
+import { isBundledPhotoKey, isLaunchCategory, type BundledPhotoKey, type MenuItem, type MenuSection } from '@cheeseoclock/rewards-shared';
 
 /**
  * How the app shows the till's items: the photo bundled in the app, the short name used in sentences, the sections.
@@ -127,16 +127,21 @@ export function isBuy1Get1Category(name: string): boolean {
   return /\bbuy\s*(?:1|one)\s*get\s*(?:1|one)\b/i.test(name);
 }
 
+/** "App Launch Deals" says "Deals" but is never a Value Deal: its items are the launch offer's (kind 'launch'). */
 export function isValueDealsCategory(name: string): boolean {
-  return /\bdeals?\b/i.test(name) && !isBuy1Get1Category(name);
+  return /\bdeals?\b/i.test(name) && !isBuy1Get1Category(name) && !isLaunchCategory(name);
 }
 
 export function isDeliveryChargeName(name: string): boolean {
   return /^delivery charges?\b/i.test(name.trim());
 }
 
-/** The app tab a till category's items go on (dips and drinks go on none: the canvas keeps them off the tabs). */
+/**
+ * The app tab a till category's items go on (dips and drinks go on none: the canvas keeps them off the tabs). The
+ * launch offer's items go on none either: only MenuResponse.launchItems carries them.
+ */
 export function sectionOfCategory(name: string): string | null {
+  if (isLaunchCategory(name)) return null;
   if (isBuy1Get1Category(name) || isValueDealsCategory(name)) return 'deals';
   if (/pizza/i.test(name)) return 'pizza';
   if (/burger/i.test(name)) return 'burgers';

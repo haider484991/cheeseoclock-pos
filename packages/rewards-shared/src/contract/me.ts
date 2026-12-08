@@ -134,6 +134,23 @@ export const BirthdayGiftSchema = z.object({
 });
 export type BirthdayGift = z.infer<typeof BirthdayGiftSchema>;
 
+/**
+ * The app launch offer for this customer (launchEligibility, the same answer checkout gives). Show the "Welcome gift"
+ * (MenuResponse.launchItems) only when `eligible`.
+ */
+export const LaunchOfferStateSchema = z.object({
+  eligible: z.boolean(),
+  /**
+   * Why not, when not eligible (LAUNCH_BLOCK_REASONS: 'rewards_off', 'welcome_off', 'staff', 'welcome_taken',
+   * 'ordered_before', 'order_open', 'phone_used', 'device_used', 'invite_only'); null when eligible. A plain string,
+   * so a reason added later never breaks an app.
+   */
+  reason: z.string().max(40).nullable(),
+  /** The offer's last day (Karachi, inclusive), or null: no end date. */
+  endsOn: DayKeySchema.nullable(),
+});
+export type LaunchOfferState = z.infer<typeof LaunchOfferStateSchema>;
+
 /** GET me */
 export const MeResponseSchema = z.object({
   phone: PhoneSchema,
@@ -150,6 +167,8 @@ export const MeResponseSchema = z.object({
   // an old app strips them.
   profile: ProfileSchema.nullable().default(null),
   birthdayGift: BirthdayGiftSchema.nullable().default(null),
+  /** The app launch offer for this customer; null while it does not run (and from a server that predates it). */
+  launchOffer: LaunchOfferStateSchema.nullable().default(null),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 

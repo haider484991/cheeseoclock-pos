@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import { factsFromBlock } from '@/lib/delivery-facts';
 import { catalogCsv, catalogRows } from '@/lib/meta-catalog';
 import { menuWithoutDrinkBrand } from '@/lib/menu-view';
-import { withDealsForSale } from '@/lib/public-menu';
+import { withDealsForSale, withoutAppOnlyItems } from '@/lib/public-menu';
 import { getShopFacts, parseStoredSettings } from '@/lib/site-facts';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,8 @@ export async function GET(): Promise<Response> {
     const stored = rows[0]?.menu_json;
     if (!stored) return new Response('menu not published', { status: 404 });
     const facts = factsFromBlock(parseStoredSettings(stored.settings ?? null));
-    const menu = withDealsForSale(menuWithoutDrinkBrand(stored), facts.buy1Get1);
+    // Never the app's own items (the app launch offer): they are not sold in WhatsApp.
+    const menu = withoutAppOnlyItems(withDealsForSale(menuWithoutDrinkBrand(stored), facts.buy1Get1));
     const shop = await getShopFacts();
     return new Response(catalogCsv(catalogRows(menu, shop.profile.name)), {
       headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' },

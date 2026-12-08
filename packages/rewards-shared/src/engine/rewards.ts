@@ -102,8 +102,9 @@ export function orderRewards(input: OrderRewardsInput): OrderRewards {
   const on = settings.rewardsEnabled;
   const parts = on ? cashbackParts(paid, input.level, settings) : { base: 0, bonus: 0 };
   const share = on ? inviterShare(paid, input.inviter, settings) : 0;
-  // OWNER-CHECK: "up to 2% of that order's food" is read as 2% of the food actually paid.
-  const spinCap = on && settings.spinEnabled ? rewardOf(paidTotal, settings.orderSpinCapBps) : 0;
+  // OWNER-CHECK: "up to 2% of that order's food" is read as 2% of the food actually paid. A launch line earns nothing
+  // (its own cashback is the welcome gift), so it is left out here too.
+  const spinCap = on && settings.spinEnabled ? rewardOf(paidTotal - paid.launch, settings.orderSpinCapBps) : 0;
 
   const amounts: Record<GuardPart, number> = {
     spin: spinCap,

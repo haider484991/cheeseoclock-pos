@@ -8,7 +8,7 @@ import { requireSchema, schemaReady } from '../schema';
 
 import { lockCustomerRow } from '../repo/customers';
 import { appendLedger, loadLedger, reverseRemaining } from '../repo/ledger';
-import { appOrderById, type AppOrder } from '../repo/orders';
+import { appOrderById, launchLineOf, type AppOrder } from '../repo/orders';
 import { loadSettings } from '../repo/settings';
 import { loadWallet } from '../repo/wallet';
 import { settleReferral } from './referral';
@@ -96,6 +96,12 @@ async function cancelled(db: Db, order: AppOrder, now: Date): Promise<void> {
       WHERE order_id = $1 AND status = 'pending'`,
     [order.orderId, now],
   );
+  // Today's welcome for an earlier delivered order waits while a launch order is on its way (settleWelcome): with this
+  // launch order gone, it is settled now.
+  if (launchLineOf(order) !== null) {
+    const settings = await loadSettings(db, order.branchId);
+    await settleWelcome(db, { customer, settings, branchId: order.branchId, now, key: `welcome:${customer.id}` });
+  }
 }
 
 

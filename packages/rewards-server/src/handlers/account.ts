@@ -38,6 +38,7 @@ import { takeOrRefuse } from '../repo/rate-limit';
 import { isOwnerPhone, requireSession } from '../repo/sessions';
 import { loadWallet } from '../repo/wallet';
 import { deleteCustomerData } from '../rewards/deletion';
+import { launchOfferStateFor } from '../rewards/launch';
 import { branchSettings, referralLink, requireCode, shopNow, summaryOf } from './common';
 import { cleanName, parseInput } from './util';
 
@@ -112,9 +113,10 @@ async function usualOf(ctx: HandlerContext, customerId: string, appMenu: AppMenu
   let best: { n: number; lines: CartLine[] } | null = null;
   for (const candidate of counts.values()) if (best === null || candidate.n > best.n) best = candidate;
   if (best === null) return null;
+  // A launch item is the first order's welcome gift only: never part of "the usual".
   const lines = best.lines.filter((l) => {
     const item = appMenu.byId.get(l.itemId);
-    return item !== undefined && item.view.available && choiceProblem(item, l.choices) === null;
+    return item !== undefined && item.view.available && item.view.kind !== 'launch' && choiceProblem(item, l.choices) === null;
   });
   const main = appMenu.byId.get(lines[0]?.itemId ?? '')?.view;
   if (main === undefined) return null;
@@ -157,7 +159,7 @@ export async function me(ctx: HandlerContext): Promise<MeResponse> {
     phone: customer.phone,
     name: customer.name,
     isOwner: session.role === 'owner' && isOwnerPhone(ctx.config, customer.phone),
-    flags: flagsOf(settings, shop?.status.appCreditBilled ?? false),
+    flags: flagsOf(settings, shop?.status.appCreditBilled ?? false, ctx.now),
     rules: publicRules(settings),
     wallet: summary,
     level,
@@ -166,6 +168,14 @@ export async function me(ctx: HandlerContext): Promise<MeResponse> {
     usual: await usualOf(ctx, customer.id, shop?.menu ?? null),
     profile: await profileOf(ctx.db, customer, settings, ctx.now),
     birthdayGift: birthdayGiftOf(bal.lots),
+    // The same answer checkout gives for this device (launchEligibility).
+    launchOffer: await launchOfferStateFor(ctx.db, {
+      customer,
+      deviceHash: session.deviceHash,
+      settings,
+      spendAvailable: shop?.status.appCreditBilled ?? false,
+      now: ctx.now,
+    }),
   };
 }
 

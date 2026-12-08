@@ -18,12 +18,16 @@ import { money } from './format';
  * (spendWaits). The page says which (spendNote).
  * Spin & Win prizes are Cheese Cash too: the wheel runs only while customers can spend them (spinNote).
  * The birthday gift is paid only by the nightly job, so its group says when that last ran (nightlyNote).
+ * The app launch offer (owner, 8 Dec 2026) is a credit switch too: while it is on, the welcome gift is the launch
+ * item's price back, so the welcome amount and its first-order rule say they wait (launchWelcomeNote,
+ * launchQualifyingNote). Its last day may be left empty: no end date ('optionalDate').
  *
  * The levels carry the shop's menu names, so customers learn the menu: Crispy Signature, Cheesy Star, Crown Crust
  * (LEVEL_WORD). The keys stay cheddar, gouda and parmesan everywhere in code, the database and the API.
  */
 
-export type FieldKind = 'switch' | 'percent' | 'rupees' | 'days' | 'count' | 'minutes' | 'date' | 'dayList';
+/** 'optionalDate': a day, or an empty box for none (null), as the app launch offer's last day. */
+export type FieldKind = 'switch' | 'percent' | 'rupees' | 'days' | 'count' | 'minutes' | 'date' | 'optionalDate' | 'dayList';
 
 export type SettingKey = keyof RewardSettings;
 /** A setting's place: its top-level key, then the keys inside a group ("levelCashbackBps", "gouda"). */
@@ -69,7 +73,7 @@ export const LOCKED_SWITCHES: Partial<Record<SettingKey, string>> = {
  * The switches whose credit is only any use on an order: the rewards server refuses to turn them on while Spend is
  * off (CREDIT_SWITCHES in its handlers/owner.ts), so the form greys them out then instead of failing on Save.
  */
-export const CREDIT_SWITCHES: readonly SettingKey[] = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled'];
+export const CREDIT_SWITCHES: readonly SettingKey[] = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled', 'launchOfferEnabled'];
 
 /**
  * True while this switch can't go on because the form's Spend switch is off. It only greys out a switch that is off:
@@ -90,6 +94,24 @@ export function birthdayUseNote(settings: Pick<RewardSettings, 'spendMinEligible
   const usable = capCents - (capCents % 100);
   // OWNER-CHECK: new 2026-12-08
   return `A ${money(settings.spendMinEligibleCents)} order can use up to ${money(usable)} of it`;
+}
+
+/**
+ * Under the welcome gift amount while the app launch offer is on: the welcome is then the launch item's price back
+ * (rewards-shared welcomeEarned), not this amount. Nothing while it is off.
+ */
+export function launchWelcomeNote(settings: Pick<RewardSettings, 'launchOfferEnabled'>): string {
+  // OWNER-CHECK: new 2026-12-08 (app launch offer)
+  return settings.launchOfferEnabled ? 'Not used while the app launch offer is on: the launch item’s price comes back instead' : '';
+}
+
+/**
+ * Under the first order's smallest food while the app launch offer is on: it then decides only the inviter's share of
+ * Refer & Earn (the friend's first order), not the welcome. Nothing while it is off.
+ */
+export function launchQualifyingNote(settings: Pick<RewardSettings, 'launchOfferEnabled'>): string {
+  // OWNER-CHECK: new 2026-12-08 (app launch offer)
+  return settings.launchOfferEnabled ? 'While the app launch offer is on, this decides only the inviter’s Refer & Earn' : '';
 }
 
 /** Pakistan keeps UTC+5 all year (no daylight saving), as the rewards server's time.ts does. */
@@ -147,6 +169,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         help: 'The main switch. Off: nobody earns anything. On: customers collect Cheese Cash, and spend it while Spend is on.',
       },
       { path: ['welcomeEnabled'], label: 'Welcome gift', kind: 'switch', help: NEEDS_SPEND },
+      // OWNER-CHECK: new 2026-12-08 (app launch offer)
+      { path: ['launchOfferEnabled'], label: 'App launch offer', kind: 'switch', help: NEEDS_SPEND },
       { path: ['referEnabled'], label: 'Refer & Earn', kind: 'switch', help: NEEDS_SPEND },
       { path: ['levelsEnabled'], label: 'Levels (Cheesy Star and Crown Crust)', kind: 'switch' },
       { path: ['lateApologyEnabled'], label: 'Sorry credit for a late delivery', kind: 'switch', help: NEEDS_SPEND },
@@ -184,10 +208,31 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     fields: [
       { path: ['launchDate'], label: 'Launch day', kind: 'date' },
       { path: ['welcomeOpenDays'], label: 'Open to everyone after launch for', kind: 'days', help: 'then only through a friend’s link' },
-      { path: ['welcomeCreditCents'], label: 'Welcome gift', kind: 'rupees' },
-      { path: ['welcomeQualifyingFoodCents'], label: 'First order needs food of at least', kind: 'rupees' },
+      { path: ['welcomeCreditCents'], label: 'Welcome gift', kind: 'rupees', liveHelp: launchWelcomeNote },
+      { path: ['welcomeQualifyingFoodCents'], label: 'First order needs food of at least', kind: 'rupees', liveHelp: launchQualifyingNote },
       { path: ['welcomeMinFoodCents'], label: 'Order that spends it needs food of at least', kind: 'rupees' },
       { path: ['welcomeValidDays'], label: 'Welcome gift lasts', kind: 'days' },
+    ],
+  },
+  {
+    // OWNER-CHECK: new 2026-12-08 (app launch offer: one launch burger or pizza on the first app order, its price back
+    // as Cheese Cash after delivery; the welcome gift while it is on)
+    id: 'launch',
+    title: 'App launch offer',
+    fields: [
+      {
+        path: ['launchOfferEndsOn'],
+        label: 'Launch offer’s last day',
+        kind: 'optionalDate',
+        // That day's shop night counts too (rewards-shared launchOfferLive); no hour typed here (shop-facts.test).
+        help: 'Karachi day, its shop night included. Empty: no end date',
+      },
+      {
+        path: ['launchCashbackMaxCents'],
+        label: 'Most one launch item pays back',
+        kind: 'rupees',
+        help: 'as Cheese Cash after delivery; a guard against a wrong till price',
+      },
     ],
   },
   {
@@ -385,6 +430,7 @@ export function fieldText(field: SettingField, value: unknown): string {
     case 'minutes':
       return typeof value === 'number' ? String(value) : '';
     case 'date':
+    case 'optionalDate':
       return typeof value === 'string' ? value : '';
     case 'dayList':
       return Array.isArray(value) ? value.join(', ') : '';
@@ -414,6 +460,12 @@ export function parseField(field: SettingField, text: string): { value: unknown 
       const v = isoDate(text);
       return v === null ? { error: 'Pick a day' } : { value: v };
     }
+    case 'optionalDate': {
+      // An empty box: none (null), as the rewards server keeps it.
+      if (text.trim() === '') return { value: null };
+      const v = isoDate(text);
+      return v === null ? { error: 'Pick a day, or leave it empty' } : { value: v };
+    }
     case 'dayList': {
       const v = dayList(text);
       return v === null ? { error: 'Type up to 5 numbers, like 14, 3' } : { value: v };
@@ -425,6 +477,8 @@ export function parseField(field: SettingField, text: string): { value: unknown 
 
 /** A value as words (the history, the "plan" hint): "5%", an amount in rupees, "90 days", "On". */
 export function formatValue(field: SettingField, value: unknown): string {
+  // OWNER-CHECK: new 2026-12-08 (the app launch offer's last day, left empty)
+  if (field.kind === 'optionalDate' && value === null) return 'No end date';
   if (value === undefined || value === null) return '–';
   switch (field.kind) {
     case 'switch':
@@ -440,6 +494,7 @@ export function formatValue(field: SettingField, value: unknown): string {
     case 'count':
       return typeof value === 'number' ? String(value) : '–';
     case 'date':
+    case 'optionalDate':
       return typeof value === 'string' ? value : '–';
     case 'dayList':
       return Array.isArray(value) ? (value.length === 0 ? 'none' : `${value.join(', ')} days before`) : '–';

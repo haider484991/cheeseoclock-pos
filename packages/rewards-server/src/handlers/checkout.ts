@@ -1,6 +1,8 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
 import {
   addMinutes,
+  addOnCentsOf,
+  launchOfferLive,
   MINUTE_MS,
   PlaceOrderRequestSchema,
   printableName,
@@ -8,6 +10,7 @@ import {
   QuoteRequestSchema,
   type ApiErrorCode,
   type FoodLine,
+  type LaunchBlockReason,
   type PlaceOrderRequest,
   type PlaceOrderResponse,
   type PricedLine,
@@ -31,6 +34,7 @@ import { appOrderById, appOrderByKey } from '../repo/orders';
 import { loadItemCosts, loadSettings } from '../repo/settings';
 import { requireSession, type Session } from '../repo/sessions';
 import { loadWallet } from '../repo/wallet';
+import { launchDecisionFor } from '../rewards/launch';
 import { inviterShareContext } from '../rewards/referral';
 import type { ShopPricedCart, ShopRefusal, ShopZone } from '../shop-policy';
 import { earningSettings, shopNow, spendSettings, summaryOf, type ShopNow } from './common';
@@ -95,6 +99,36 @@ function cartOf(shop: ShopNow, body: QuoteRequest): CartItem[] {
   });
 }
 
+// OWNER-CHECK: new customer-facing lines (2026-12-08), English like every server message. Few words, one reason each.
+const ONE_LAUNCH_ITEM = 'Only one welcome gift per order.';
+const LAUNCH_REFUSALS: Record<LaunchBlockReason, string> = {
+  offer_off: 'The welcome gift is not on right now.',
+  rewards_off: 'The welcome gift is not on right now.',
+  welcome_off: 'The welcome gift is not on right now.',
+  staff: 'The welcome gift is not for staff phones.',
+  welcome_taken: 'You already had your welcome gift.',
+  ordered_before: 'The welcome gift is for your first app order only.',
+  order_open: 'Your welcome gift is already in an order.',
+  phone_used: 'This number already had a welcome gift.',
+  device_used: 'This phone already had a welcome gift.',
+  invite_only: "The welcome gift now needs a friend's invite.",
+};
+
+/**
+ * A cart with a launch item (the welcome gift): exactly one launch line with a quantity of 1, and only for a customer
+ * launchEligibility allows (GET me `launchOffer` gives the same answer). Refused with `item_unavailable` otherwise.
+ */
+async function refuseLaunch(
+  db: Db,
+  args: { cart: readonly CartItem[]; customer: Customer; deviceHash: string | null; settings: RewardSettings; spendAvailable: boolean; now: Date },
+): Promise<void> {
+  const launch = args.cart.filter((c) => c.item.view.kind === 'launch');
+  if (launch.length === 0) return;
+  if (launch.length > 1 || launch.some((c) => c.qty !== 1)) fail('item_unavailable', ONE_LAUNCH_ITEM);
+  const decision = await launchDecisionFor(db, args);
+  if (decision.decision === 'block') fail('item_unavailable', LAUNCH_REFUSALS[decision.reason]);
+}
+
 /**
  * The shop's answer must be the cart it was asked to price, line for line, and add up: the app server stores it as
  * the bill, so anything else is a fault, never an order.
@@ -127,9 +161,10 @@ function checkPriced(cart: readonly CartItem[], priced: ShopPricedCart): void {
 
 /**
  * Prices a cart for a customer: the shop prices it exactly as its website would (ShopPolicy.priceCart), then the
- * rules engine adds Cheese Cash on top. Server side only; the app's prices are never trusted.
+ * rules engine adds Cheese Cash on top. Server side only; the app's prices are never trusted. `deviceHash`: the
+ * session's device (the launch offer is one per device).
  */
-async function checkout(ctx: HandlerContext, db: Db, customer: Customer, body: QuoteRequest): Promise<Checkout> {
+async function checkout(ctx: HandlerContext, db: Db, customer: Customer, deviceHash: string | null, body: QuoteRequest): Promise<Checkout> {
   const shop = await shopNow(ctx);
   const settings = spendSettings(earningSettings(await loadSettings(db, ctx.config.branchId), customer), shop.status);
   if (!shop.status.accepting) fail('shop_closed', CLOSED);
@@ -146,6 +181,7 @@ async function checkout(ctx: HandlerContext, db: Db, customer: Customer, body: Q
     zone = found;
   }
   const cart = cartOf(shop, body);
+  await refuseLaunch(db, { cart, customer, deviceHash, settings, spendAvailable: shop.status.appCreditBilled, now: ctx.now });
   const buy1Get1 = cart.some((c) => c.item.shop.buy1Get1);
 
   const result = await ctx.shop.priceCart(
@@ -159,6 +195,11 @@ async function checkout(ctx: HandlerContext, db: Db, customer: Customer, body: Q
   if (!result.ok) refuse(result.refusal, zone);
   const priced = result.priced;
   checkPriced(cart, priced);
+  // Never % off on a launch item (the till's "never discounted"): if the shop discounted one anyway, it is refused, so
+  // its cashback is never more than the customer paid for it.
+  if (cart.some((c, i) => c.item.view.kind === 'launch' && (priced.lines[i]?.discountCents ?? 0) > 0)) {
+    fail('item_unavailable', LAUNCH_REFUSALS.offer_off);
+  }
 
   const costs = await loadItemCosts(db, ctx.config.branchId);
   const food: FoodLine[] = [];
@@ -167,6 +208,7 @@ async function checkout(ctx: HandlerContext, db: Db, customer: Customer, body: Q
     const p = priced.lines[i];
     if (!p) return;
     const id = c.item.view.id;
+    const options = new Map(c.item.shop.choiceGroups.flatMap((g) => g.options.map((o) => [o.posModifierId, o] as const)));
     food.push({
       itemId: id,
       foodClass: c.item.view.kind,
@@ -175,8 +217,8 @@ async function checkout(ctx: HandlerContext, db: Db, customer: Customer, body: Q
       unitCostCents: costs.get(id) ?? null,
       shopDiscountCents: p.discountCents,
       includedTaxCents: p.includedTaxCents,
+      addOnCents: addOnCentsOf(c.choices.map((choiceId) => ({ priceDeltaCents: options.get(choiceId)?.priceDeltaCents ?? 0 }))),
     });
-    const options = new Map(c.item.shop.choiceGroups.flatMap((g) => g.options.map((o) => [o.posModifierId, o] as const)));
     lines.push({
       itemId: id,
       name: c.item.view.name,
@@ -244,6 +286,7 @@ function quoteView(c: Checkout): QuoteResponse {
     earnPreviewCents: q.earnPreviewCents,
     rewardsPaused: !c.settings.rewardsEnabled,
     socialHandleRequired: c.socialRequired,
+    launchCashbackCents: q.launchCashbackCents,
   };
 }
 
@@ -251,7 +294,7 @@ function quoteView(c: Checkout): QuoteResponse {
 export async function quote(ctx: HandlerContext, input: EndpointInput): Promise<QuoteResponse> {
   const session = await requireSession(ctx);
   const body = parseInput(QuoteRequestSchema, input.body);
-  return quoteView(await checkout(ctx, ctx.db, session.customer, body));
+  return quoteView(await checkout(ctx, ctx.db, session.customer, session.deviceHash, body));
 }
 
 /** The shop's flood limits on web_orders: per phone and site-wide in 15 minutes (as its orders route). */
@@ -301,7 +344,7 @@ export async function placeOrder(ctx: HandlerContext, input: EndpointInput): Pro
     }
     await refuseFlood(db, phone, now);
 
-    const c = await checkout(ctx, db, customer, body);
+    const c = await checkout(ctx, db, customer, session.deviceHash, body);
     const q = c.quote;
     const social = cleanSocial(body.socialHandle);
     if (c.socialRequired && social === null) {
@@ -375,7 +418,9 @@ export async function placeOrder(ctx: HandlerContext, input: EndpointInput): Pro
         q.earnPreviewCents,
         q.rewards.guard.trims.length > 0,
         JSON.stringify({ priced: c.lines, summary: summaryOf(c.summary) }),
-        JSON.stringify(q.rewards),
+        // The welcome is decided by what held when the order was placed, never by a later switch (welcomeEarned): kept
+        // with the snapshot, with the launch cashback the quote promised.
+        JSON.stringify({ ...q.rewards, launchOfferLive: launchOfferLive(c.settings, now), launchCashbackCents: q.launchCashbackCents }),
         now,
         addMinutes(now, config.etaMinutes),
         q.shopDiscountCents,

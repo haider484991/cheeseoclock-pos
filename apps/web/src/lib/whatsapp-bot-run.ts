@@ -5,7 +5,7 @@ import { sql } from './db';
 import { factsFromBlock } from './delivery-facts';
 import { menuWithoutDrinkBrand } from './menu-view';
 import { trackPath } from './order-display';
-import { withDealsForSale } from './public-menu';
+import { withDealsForSale, withoutAppOnlyItems } from './public-menu';
 import { SITE_URL } from './seo';
 import { shopHoursInSentence, shopNameProse } from './shop-facts';
 import { getShopFacts, parseStoredSettings } from './site-facts';
@@ -74,7 +74,8 @@ async function botShop(): Promise<BotShop> {
   ]);
   const stored = (rows as Array<{ menu_json: PublishedMenu }>)[0]?.menu_json;
   const facts = factsFromBlock(parseStoredSettings(stored?.settings ?? null));
-  const menu = stored ? withDealsForSale(menuWithoutDrinkBrand(stored), facts.buy1Get1) : { categories: [], publishedAt: '', store: { name: '', phone: null, whatsapp: null, addressLine: null, tagline: null } };
+  // Never the app's own items (the app launch offer): the bot orders through the website, which refuses them.
+  const menu = stored ? withoutAppOnlyItems(withDealsForSale(menuWithoutDrinkBrand(stored), facts.buy1Get1)) : { categories: [], publishedAt: '', store: { name: '', phone: null, whatsapp: null, addressLine: null, tagline: null } };
   return {
     menu: menu as PublishedMenu,
     zones: facts.zones,

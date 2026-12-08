@@ -1,5 +1,5 @@
 // Synced from cheeseoclock-rewards-app by scripts/sync-to-site.mjs. Edit it there, not here.
-import { activityExpiresAt, DAY_MS, type Fulfilment, type OrderStatus, type PricedLine, type RewardSettings } from '@cheeseoclock/rewards-shared';
+import { activityExpiresAt, addOnCentsOf, DAY_MS, type Fulfilment, type OrderStatus, type PricedLine, type RewardSettings } from '@cheeseoclock/rewards-shared';
 
 import { date, dateOrNull, int, json, text, textOrNull, type Db, type Row } from '../db';
 
@@ -27,6 +27,13 @@ export interface AppOrder {
   lines: StoredLines;
   /** The inviter's share as quoted at placement (after Profit Guard). */
   inviterShareCents: number;
+  /**
+   * The launch offer ran when it was placed (kept in the rewards snapshot): the welcome is decided by this, never by
+   * today's switch. Null: placed before it was kept, when the offer could not run.
+   */
+  launchOfferLive: boolean | null;
+  /** The launch cashback its quote promised (kept in the rewards snapshot); null: placed before it was kept. */
+  launchCashbackCents: number | null;
   placedAt: Date;
   etaAt: Date;
   deliveredAt: Date | null;
@@ -42,7 +49,8 @@ export interface StoredLines {
 const COLUMNS = `order_id, customer_id, branch_id, request_hash, fulfilment, address_key, device_hash, inviter_id,
   food_subtotal_cents, eligible_food_cents, credit_used_cents, shop_discount_cents, tax_cents, delivery_fee_cents,
   total_cents, cashback_cents, lines,
-  (rewards ->> 'inviterShareCents')::int AS inviter_share_cents, placed_at, eta_at, delivered_at, cancelled_at`;
+  (rewards ->> 'inviterShareCents')::int AS inviter_share_cents, rewards ->> 'launchOfferLive' AS launch_offer_live,
+  (rewards ->> 'launchCashbackCents')::int AS launch_cashback_cents, placed_at, eta_at, delivered_at, cancelled_at`;
 
 function appOrderOf(row: Row): AppOrder {
   return {
@@ -64,6 +72,8 @@ function appOrderOf(row: Row): AppOrder {
     cashbackCents: int(row.cashback_cents),
     lines: json(row.lines) as StoredLines,
     inviterShareCents: int(row.inviter_share_cents ?? 0),
+    launchOfferLive: textOrNull(row.launch_offer_live) === null ? null : row.launch_offer_live === 'true',
+    launchCashbackCents: row.launch_cashback_cents === null || row.launch_cashback_cents === undefined ? null : int(row.launch_cashback_cents),
     placedAt: date(row.placed_at),
     etaAt: date(row.eta_at),
     deliveredAt: dateOrNull(row.delivered_at),
@@ -93,6 +103,69 @@ export async function firstDeliveredOrder(db: Db, customerId: string): Promise<A
     [customerId],
   );
   return rows[0] ? appOrderOf(rows[0]) : null;
+}
+
+/** The stored lines have a launch item (the till's "App Launch Deals"): jsonb containment on lines.priced. */
+const HAS_LAUNCH_LINE = `lines -> 'priced' @> '[{"kind": "launch"}]'::jsonb`;
+
+/** The customer's earliest delivered (not cancelled) app order with a launch line: the launch offer's welcome. */
+export async function firstDeliveredLaunchOrder(db: Db, customerId: string): Promise<AppOrder | null> {
+  const rows = await db.query(
+    `SELECT ${COLUMNS} FROM rw_app_orders
+      WHERE customer_id = $1 AND delivered_at IS NOT NULL AND cancelled_at IS NULL AND ${HAS_LAUNCH_LINE}
+      ORDER BY delivered_at, order_id LIMIT 1`,
+    [customerId],
+  );
+  return rows[0] ? appOrderOf(rows[0]) : null;
+}
+
+/** An order's launch line (its unit price with choices, and the add-ons in it), or null when it has none. */
+export function launchLineOf(order: AppOrder): { unitPriceCents: number; addOnCents: number } | null {
+  const found = order.lines.priced.find((l) => l.kind === 'launch');
+  return found === undefined ? null : { unitPriceCents: found.unitPriceCents, addOnCents: addOnCentsOf(found.choices) };
+}
+
+/**
+ * The customer has a delivered (not cancelled) app order. The till's own status counts too, so an order delivered on
+ * the till but not settled here yet (reconcileAppOrders catches up) is already one.
+ */
+export async function hasDeliveredAppOrder(db: Db, customerId: string): Promise<boolean> {
+  const rows = await db.query(
+    `SELECT 1 FROM rw_app_orders a
+      WHERE a.customer_id = $1 AND a.cancelled_at IS NULL
+        AND (a.delivered_at IS NOT NULL OR EXISTS (SELECT 1 FROM web_orders w WHERE w.id = a.order_id AND w.status = 'delivered'))
+      LIMIT 1`,
+    [customerId],
+  );
+  return rows.length > 0;
+}
+
+/** The customer has an app order with a launch line that is not delivered and not cancelled (here or on the till). */
+export async function hasOpenLaunchOrder(db: Db, customerId: string): Promise<boolean> {
+  const rows = await db.query(
+    `SELECT 1 FROM rw_app_orders a
+      WHERE a.customer_id = $1 AND a.delivered_at IS NULL AND a.cancelled_at IS NULL AND a.${HAS_LAUNCH_LINE}
+        AND NOT EXISTS (SELECT 1 FROM web_orders w WHERE w.id = a.order_id AND w.status IN ('delivered', 'cancelled'))
+      LIMIT 1`,
+    [customerId],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * Another account on this phone number (a deleted one included: its phone hash stays) has an app order with a launch
+ * line that is not cancelled (here or on the till), on its way or delivered: that number's launch offer is taken, even
+ * when the account was deleted before its welcome was paid.
+ */
+export async function phoneHadLaunchOrder(db: Db, args: { customerId: string; phoneHash: string }): Promise<boolean> {
+  const rows = await db.query(
+    `SELECT 1 FROM rw_app_orders a JOIN rw_customers c ON c.id = a.customer_id
+      WHERE c.phone_hash = $2 AND a.customer_id <> $1 AND a.cancelled_at IS NULL AND a.${HAS_LAUNCH_LINE}
+        AND NOT EXISTS (SELECT 1 FROM web_orders w WHERE w.id = a.order_id AND w.status = 'cancelled')
+      LIMIT 1`,
+    [args.customerId, args.phoneHash],
+  );
+  return rows.length > 0;
 }
 
 /**

@@ -5,6 +5,7 @@ export * from './rewards';
 export * from './quote';
 export * from './expiry';
 export * from './welcome';
+export * from './launch';
 export * from './referral';
 export * from './levels';
 export * from './spin';

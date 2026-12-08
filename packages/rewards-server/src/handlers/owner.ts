@@ -111,8 +111,11 @@ export interface OwnerScope {
   config: ServerConfig;
 }
 
-/** Switches whose credit can only be used on an order: refused while spending is off (D2). */
-const CREDIT_SWITCHES = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled'] as const;
+/**
+ * Switches whose credit can only be used on an order: refused while spending is off (D2). The launch offer's cashback
+ * is the welcome gift while it runs.
+ */
+const CREDIT_SWITCHES = ['welcomeEnabled', 'referEnabled', 'lateApologyEnabled', 'birthdayEnabled', 'launchOfferEnabled'] as const;
 
 /** The reason stored with a settings change made from the app's owner screen (it has no reason box). */
 const APP_SETTINGS_REASON = 'Changed in the app';
@@ -194,7 +197,11 @@ export async function patchSettingsFor(scope: OwnerScope, actor: OwnerActor, bod
     }
     // D2: these give credit that is only any use on an order, so they wait for spending (switching off always works).
     if (!next.spendEnabled && CREDIT_SWITCHES.some((key) => patch[key] === true)) {
-      fail('forbidden', 'The welcome gift, Refer & Earn, the sorry credit and the birthday gift wait until Cheese Cash can be spent on orders.');
+      // OWNER-CHECK: changed 2026-12-08 (owner-facing): the app launch offer added.
+      fail(
+        'forbidden',
+        'The welcome gift, the app launch offer, Refer & Earn, the sorry credit and the birthday gift wait until Cheese Cash can be spent on orders.',
+      );
     }
     await saveSettings(db, { branchId: scope.config.branchId, patch, previous, next, actor: actorText(actor), reason: why, now: scope.now });
     return { settings: next };
@@ -339,9 +346,11 @@ export async function actOnQueueFor(scope: OwnerScope, actor: OwnerActor, id: st
       } else if (action === 'approve') {
         const customer = await lockCustomerRow(db, text(row.customer_id));
         const orderId = textOrNull(row.order_id);
-        if (customer !== null && customer.deletedAt === null && !customer.isStaff) {
+        // Pays what the queue showed it holding: the welcome as it was when held (a launch item's Rs 350 or Rs 450).
+        const holding = int(row.holding_cents);
+        if (customer !== null && customer.deletedAt === null && !customer.isStaff && holding > 0) {
           await appendLedger(db, customer.id, [
-            { key: `queue:${id}:${next}`, entry: welcomeGrant(now, settings, orderId === null ? {} : { orderId }) },
+            { key: `queue:${id}:${next}`, entry: welcomeGrant(now, settings, orderId === null ? {} : { orderId }, holding) },
           ]);
         }
       }

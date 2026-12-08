@@ -79,6 +79,11 @@ export const QuoteResponseSchema = z.object({
   rewardsPaused: z.boolean(),
   /** The cart has a Buy 1 Get 1 deal and the shop asks for the customer's Instagram or Facebook name. */
   socialHandleRequired: z.boolean(),
+  /**
+   * The launch item's price that comes back as Cheese Cash once the order is delivered (the welcome gift): "Rs 350
+   * comes back as Cheese Cash after delivery". 0 without a launch item, and from a server that predates it.
+   */
+  launchCashbackCents: CentsSchema.default(0),
 });
 export type QuoteResponse = z.infer<typeof QuoteResponseSchema>;
 

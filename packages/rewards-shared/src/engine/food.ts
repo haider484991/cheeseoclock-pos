@@ -20,12 +20,17 @@ export interface FoodLine {
    * rules count food before tax (D3), so it comes off too. 0 when absent.
    */
   includedTaxCents?: number;
+  /**
+   * The part of `unitPriceCents` that is add-ons (choices priced above 0, such as extra cheese; addOnCentsOf). A launch
+   * line's cashback leaves them out. 0 when absent.
+   */
+  addOnCents?: number;
 }
 
 export type ClassAmounts = Record<FoodClass, number>;
 
 export function zeroClasses(): ClassAmounts {
-  return { regular: 0, value: 0, b1g1: 0 };
+  return { regular: 0, value: 0, b1g1: 0, launch: 0 };
 }
 
 /** The line at menu prices (before the shop's offer). */
@@ -70,11 +75,12 @@ export function foodByClass(lines: readonly FoodLine[]): ClassAmounts {
   return out;
 }
 
+/** All the food, launch lines included (the Profit Guard counts them in its subtotal: they protect the margin). */
 export function sumClasses(amounts: ClassAmounts): number {
-  return amounts.regular + amounts.value + amounts.b1g1;
+  return amounts.regular + amounts.value + amounts.b1g1 + amounts.launch;
 }
 
-/** Regular food + Value Deals. Buy 1 Get 1 is never eligible for spending credit. */
+/** Regular food + Value Deals. Buy 1 Get 1 and launch lines are never eligible for spending credit. */
 export function eligibleOf(amounts: ClassAmounts): number {
   return amounts.regular + amounts.value;
 }
@@ -96,7 +102,7 @@ export function foodCostCents(lines: readonly FoodLine[], settings: RewardSettin
 
 /**
  * Food actually paid per class: credit is spread pro rata over the eligible lines (regular and Value Deals).
- * Buy 1 Get 1 is never paid with credit.
+ * Buy 1 Get 1 and launch lines are never paid with credit.
  */
 export function foodPaidByClass(food: ClassAmounts, creditUsedCents: number): ClassAmounts {
   const eligible = eligibleOf(food);
@@ -108,5 +114,5 @@ export function foodPaidByClass(food: ClassAmounts, creditUsedCents: number): Cl
   if (!Number.isSafeInteger(product)) throw new RangeError('Amounts too large');
   const regularShare = Math.floor(product / eligible);
   const valueShare = creditUsedCents - regularShare;
-  return { regular: food.regular - regularShare, value: food.value - valueShare, b1g1: food.b1g1 };
+  return { regular: food.regular - regularShare, value: food.value - valueShare, b1g1: food.b1g1, launch: food.launch };
 }

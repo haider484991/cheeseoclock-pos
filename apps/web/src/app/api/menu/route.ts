@@ -12,7 +12,8 @@ export const revalidate = 0;
  * Public: the currently-published menu (or 404 until the POS publishes) —
  * without the drink brand, and with the settings block's areas and pick-up
  * only (never the sending till's device id or the block's stamps); without
- * the Buy 1 Get 1 deals while the owner has them switched off.
+ * the Buy 1 Get 1 deals while the owner has them switched off; never the
+ * app's own items (the app launch offer: publicMenu, withoutAppOnlyItems).
  */
 export async function GET(): Promise<Response> {
   try {

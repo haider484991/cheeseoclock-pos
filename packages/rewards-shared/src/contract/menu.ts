@@ -41,7 +41,7 @@ export const MenuItemSchema = z.object({
   shortName: z.string().min(1).max(60),
   /** The till's price before choices (what the menu shows). */
   priceCents: CentsSchema,
-  /** regular food, a Value Deal, or Buy 1 Get 1. */
+  /** regular food, a Value Deal, Buy 1 Get 1, or a launch item (only ever in MenuResponse.launchItems). */
   kind: z.enum(FOOD_CLASSES),
   /** A photo bundled in the app (one of BUNDLED_PHOTO_KEYS), or null: then the app shows no photo. */
   image: ImageRefSchema.nullable(),
@@ -86,8 +86,14 @@ export type DeliveryZone = z.infer<typeof DeliveryZoneSchema>;
 /** GET menu: public, works before sign-in. */
 export const MenuResponseSchema = z.object({
   sections: z.array(MenuSectionSchema),
-  /** Every orderable item, including ones on no section (dips, drinks). */
+  /** Every orderable item, including ones on no section (dips, drinks). Never a launch item: app builds that predate the launch offer must not see them. */
   items: z.array(MenuItemSchema),
+  /**
+   * The launch offer's items (kind 'launch', the till's "App Launch Deals"), only while the offer runs; else empty.
+   * On no section: the app shows them as the "Welcome gift" only to a customer whose GET me `launchOffer.eligible`.
+   * Empty from a server that predates them.
+   */
+  launchItems: z.array(MenuItemSchema).default([]),
   /** The shop's delivery areas, in its own order. */
   zones: z.array(DeliveryZoneSchema),
   /** The smallest delivery order (food at menu prices with choices, before offers, tax and delivery); 0 = none. */

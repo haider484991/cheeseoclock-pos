@@ -28,10 +28,11 @@ import { DoneBox, ErrorBox, INPUT, LABEL, MainButton, PLAIN_BUTTON, postJson } f
  * dashboard login. Switching rewards on asks first. Spin & Win is locked unless the Worker clears it; under the Spend switch, whether the
  * till bills Cheese Cash yet (`tillBillsCredit`, the till that last beat announced 'app_credit'); under the Spin switch,
  * what it still waits for (its prizes are Cheese Cash, so it runs only while customers can spend them).
- * The credit switches (welcome, refer, sorry credit, birthday) are greyed out while the form's Spend switch is off,
- * because the rewards server refuses them then; one already on can still go off. The Birthday gift group carries the
- * nightly job's status line (`nightly`, worked out on the server page), red when the job has stopped, because that
- * job is the only thing that pays the gift.
+ * The credit switches (welcome, app launch offer, refer, sorry credit, birthday) are greyed out while the form's Spend
+ * switch is off, because the rewards server refuses them then; one already on can still go off. The Birthday gift group
+ * carries the nightly job's status line (`nightly`, worked out on the server page), red when the job has stopped, because
+ * that job is the only thing that pays the gift. The app launch offer's last day is a day picker that may be left
+ * empty (no end date).
  */
 
 const UNIT: Partial<Record<SettingField['kind'], string>> = {
@@ -191,8 +192,14 @@ export function SettingsForm({
                     {unit === 'Rs' ? <span className="pointer-events-none absolute inset-y-0 left-0 mt-1 flex items-center pl-3.5 text-dash-muted">Rs</span> : null}
                     <input
                       id={id}
-                      type={f.kind === 'date' ? 'date' : 'text'}
-                      inputMode={f.kind === 'date' || f.kind === 'dayList' ? undefined : f.kind === 'rupees' || f.kind === 'percent' ? 'decimal' : 'numeric'}
+                      type={f.kind === 'date' || f.kind === 'optionalDate' ? 'date' : 'text'}
+                      inputMode={
+                        f.kind === 'date' || f.kind === 'optionalDate' || f.kind === 'dayList'
+                          ? undefined
+                          : f.kind === 'rupees' || f.kind === 'percent'
+                            ? 'decimal'
+                            : 'numeric'
+                      }
                       value={texts[key] ?? ''}
                       disabled={locked !== null}
                       aria-invalid={bad ? true : undefined}
